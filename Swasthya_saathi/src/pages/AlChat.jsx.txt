@@ -1,0 +1,150 @@
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useLanguage } from '../components/shared/LanguageContext';
+import AIChat from '../components/chat/AIChat';
+import { motion } from 'framer-motion';
+import { Sparkles, Heart, Shield, Phone } from 'lucide-react';
+import EmergencyButton from '../components/shared/EmergencyButton';
+
+export default function AIChatPage() {
+  const { t, language } = useLanguage();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      const isAuth = await base44.auth.isAuthenticated();
+      if (isAuth) {
+        const userData = await base44.auth.me();
+        setUser(userData);
+      }
+    };
+    loadUser();
+  }, []);
+
+  const features = [
+    {
+      icon: Heart,
+      title: language === 'hi' ? 'स्वास्थ्य सलाह' : language === 'te' ? 'ఆరోగ్య సలహా' : 'Health Advice',
+      desc: language === 'hi' ? 'बुनियादी स्वास्थ्य प्रश्नों के उत्तर' : language === 'te' ? 'ప్రాథమిక ఆరోగ్య ప్రశ్నలకు సమాధానాలు' : 'Answers to basic health questions'
+    },
+    {
+      icon: Shield,
+      title: language === 'hi' ? 'सुरक्षित' : language === 'te' ? 'సురక్షితం' : 'Safe & Private',
+      desc: language === 'hi' ? 'आपकी जानकारी सुरक्षित है' : language === 'te' ? 'మీ సమాచారం సురక్షితం' : 'Your information is secure'
+    },
+    {
+      icon: Phone,
+      title: language === 'hi' ? 'बहुभाषी' : language === 'te' ? 'బహుభాషా' : 'Multilingual',
+      desc: language === 'hi' ? 'हिंदी, तेलुगु और अंग्रेजी में बात करें' : language === 'te' ? 'హిందీ, తెలుగు మరియు ఇంగ్లీష్‌లో మాట్లాడండి' : 'Chat in Hindi, Telugu & English'
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-emerald-50 via-white to-teal-50">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-8">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold mb-2 flex items-center gap-3">
+                <Sparkles className="h-7 w-7" />
+                {t('appName')} AI
+              </h1>
+              <p className="text-emerald-100">
+                {language === 'hi' 
+                  ? 'अपने स्वास्थ्य से जुड़े सवाल पूछें'
+                  : language === 'te'
+                  ? 'మీ ఆరోగ్య సంబంధిత ప్రశ్నలు అడగండి'
+                  : 'Ask your health-related questions'}
+              </p>
+            </div>
+            <EmergencyButton />
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Chat */}
+          <div className="lg:col-span-2">
+            <AIChat user={user} />
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-6">
+            {/* Features */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="space-y-4"
+            >
+              {features.map((feature, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.1 }}
+                  className="bg-white rounded-xl p-4 shadow-lg border border-emerald-100"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-emerald-100 rounded-lg">
+                      <feature.icon className="h-5 w-5 text-emerald-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900">{feature.title}</h3>
+                      <p className="text-sm text-gray-600">{feature.desc}</p>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+
+            {/* Tips */}
+            <div className="bg-amber-50 rounded-xl p-5 border border-amber-200">
+              <h3 className="font-semibold text-amber-800 mb-3">
+                {language === 'hi' ? '💡 सुझाव' : language === 'te' ? '💡 చిట్కాలు' : '💡 Tips'}
+              </h3>
+              <ul className="space-y-2 text-sm text-amber-700">
+                <li>
+                  {language === 'hi' 
+                    ? '• माइक बटन दबाकर बोलें'
+                    : language === 'te'
+                    ? '• మైక్ బటన్ నొక్కి మాట్లాడండి'
+                    : '• Press mic button to speak'}
+                </li>
+                <li>
+                  {language === 'hi' 
+                    ? '• अपनी भाषा में लिखें या बोलें'
+                    : language === 'te'
+                    ? '• మీ భాషలో రాయండి లేదా మాట్లాడండి'
+                    : '• Write or speak in your language'}
+                </li>
+                <li>
+                  {language === 'hi' 
+                    ? '• जवाब पर क्लिक करें सुनने के लिए'
+                    : language === 'te'
+                    ? '• సమాధానం వినడానికి క్లిక్ చేయండి'
+                    : '• Click response to hear it'}
+                </li>
+              </ul>
+            </div>
+
+            {/* Disclaimer */}
+            <div className="bg-rose-50 rounded-xl p-5 border border-rose-200">
+              <h3 className="font-semibold text-rose-800 mb-2">
+                {language === 'hi' ? '⚠️ महत्वपूर्ण' : language === 'te' ? '⚠️ ముఖ్యమైనది' : '⚠️ Important'}
+              </h3>
+              <p className="text-sm text-rose-700">
+                {language === 'hi' 
+                  ? 'यह AI केवल सामान्य जानकारी देता है। गंभीर समस्याओं के लिए कृपया डॉक्टर से मिलें।'
+                  : language === 'te'
+                  ? 'ఈ AI సాధారణ సమాచారం మాత్రమే అందిస్తుంది. తీవ్రమైన సమస్యలకు దయచేసి వైద్యుడిని సంప్రదించండి.'
+                  : 'This AI provides general information only. Please consult a doctor for serious issues.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

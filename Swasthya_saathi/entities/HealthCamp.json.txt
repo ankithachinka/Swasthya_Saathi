@@ -1,0 +1,129 @@
+{
+  "name": "HealthCamp",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Camp title"
+    },
+    "title_hi": {
+      "type": "string",
+      "description": "Camp title in Hindi"
+    },
+    "title_te": {
+      "type": "string",
+      "description": "Camp title in Telugu"
+    },
+    "description": {
+      "type": "string",
+      "description": "Camp description"
+    },
+    "description_hi": {
+      "type": "string",
+      "description": "Description in Hindi"
+    },
+    "description_te": {
+      "type": "string",
+      "description": "Description in Telugu"
+    },
+    "organizer_id": {
+      "type": "string",
+      "description": "ID of the organizing user"
+    },
+    "organizer_name": {
+      "type": "string",
+      "description": "Name of organizer"
+    },
+    "organization_name": {
+      "type": "string",
+      "description": "Organization name"
+    },
+    "organization_type": {
+      "type": "string",
+      "enum": [
+        "hospital",
+        "ngo",
+        "government",
+        "private",
+        "other"
+      ],
+      "description": "Type of organization"
+    },
+    "checkup_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Types of health checkups offered"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Camp date"
+    },
+    "start_time": {
+      "type": "string",
+      "description": "Start time"
+    },
+    "end_time": {
+      "type": "string",
+      "description": "End time"
+    },
+    "village": {
+      "type": "string",
+      "description": "Village name"
+    },
+    "district": {
+      "type": "string",
+      "description": "District"
+    },
+    "state": {
+      "type": "string",
+      "description": "State"
+    },
+    "address": {
+      "type": "string",
+      "description": "Full address"
+    },
+    "latitude": {
+      "type": "number",
+      "description": "Location latitude"
+    },
+    "longitude": {
+      "type": "number",
+      "description": "Location longitude"
+    },
+    "max_participants": {
+      "type": "number",
+      "description": "Maximum participants allowed"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "upcoming",
+        "ongoing",
+        "completed",
+        "cancelled"
+      ],
+      "default": "upcoming",
+      "description": "Camp status"
+    },
+    "assigned_volunteers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs of assigned volunteers"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Camp banner image"
+    }
+  },
+  "required": [
+    "title",
+    "date",
+    "village",
+    "organizer_id"
+  ]
+}

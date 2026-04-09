@@ -1,0 +1,258 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { createPageUrl } from "@/utils";
+import { Link } from "react-router-dom";
+import { useApp } from "../components/AppContext";
+import {
+  Calendar, MessageCircle, BookOpen, Bell, Phone,
+  ChevronRight, MapPin, Clock, Heart, AlertCircle,
+  Star, TrendingUp, Shield
+} from "lucide-react";
+
+const T = {
+  en: {
+    greeting: "Good morning",
+    subtitle: "How are you feeling today?",
+    emergency: "Emergency Call",
+    emergencyDesc: "Call 108 - Free ambulance",
+    upcomingCamps: "Upcoming Health Camps",
+    viewAll: "View All",
+    quickActions: "Quick Actions",
+    healthTip: "Today's Health Tip",
+    tipMore: "Read more",
+    noNotif: "You're all caught up!",
+    registerCamp: "Register",
+    nearby: "Nearby",
+    loading: "Loading...",
+  },
+  hi: {
+    greeting: "सुप्रभात",
+    subtitle: "आज आप कैसा महसूस कर रहे हैं?",
+    emergency: "आपातकालीन कॉल",
+    emergencyDesc: "108 पर कॉल करें - मुफ्त एम्बुलेंस",
+    upcomingCamps: "आगामी स्वास्थ्य शिविर",
+    viewAll: "सभी देखें",
+    quickActions: "त्वरित क्रियाएं",
+    healthTip: "आज की स्वास्थ्य सलाह",
+    tipMore: "और पढ़ें",
+    registerCamp: "पंजीकरण",
+    loading: "लोड हो रहा है...",
+  },
+  te: {
+    greeting: "శుభోదయం",
+    subtitle: "ఈరోజు మీరు ఎలా ఉన్నారు?",
+    emergency: "అత్యవసర కాల్",
+    emergencyDesc: "108 కి కాల్ చేయండి - ఉచిత అంబులెన్స్",
+    upcomingCamps: "రాబోయే ఆరోగ్య శిబిరాలు",
+    viewAll: "అన్నీ చూడండి",
+    quickActions: "శీఘ్ర చర్యలు",
+    healthTip: "నేటి ఆరోగ్య సలహా",
+    tipMore: "మరింత చదవండి",
+    registerCamp: "నమోదు",
+    loading: "లోడ్ అవుతోంది...",
+  },
+};
+
+const QUICK_ACTIONS = [
+  { icon: Calendar, label: { en: "Camps", hi: "शिविर", te: "శిబిరాలు" }, page: "Camps", color: "bg-teal-100 text-teal-600" },
+  { icon: MessageCircle, label: { en: "AI Chat", hi: "AI चैट", te: "AI చాట్" }, page: "AiChat", color: "bg-blue-100 text-blue-600" },
+  { icon: BookOpen, label: { en: "Tips", hi: "सुझाव", te: "చిట్కాలు" }, page: "HealthTips", color: "bg-amber-100 text-amber-600" },
+  { icon: Bell, label: { en: "Alerts", hi: "अलर्ट", te: "అలర్ట్లు" }, page: "Notifications", color: "bg-rose-100 text-rose-600" },
+];
+
+const GREETINGS = ["Good morning", "सुप्रभात", "శుభోదయం"];
+
+export default function Home() {
+  const { user, language, unreadCount } = useApp() || {};
+  const L = T[language] || T.en;
+  const [camps, setCamps] = useState([]);
+  const [tip, setTip] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const [campsData, tipsData] = await Promise.all([
+        base44.entities.HealthCamp.filter({ status: "upcoming" }, "-date", 3),
+        base44.entities.HealthTip.list("-created_date", 1),
+      ]);
+      setCamps(campsData);
+      setTip(tipsData[0] || null);
+    } catch {}
+    setLoading(false);
+  };
+
+  const getGreeting = () => {
+    const h = new Date().getHours();
+    const prefixes = h < 12
+      ? { en: "Good morning", hi: "सुप्रभात", te: "శుభోదయం" }
+      : h < 17
+      ? { en: "Good afternoon", hi: "नमस्ते", te: "నమస్కారం" }
+      : { en: "Good evening", hi: "शुभ संध्या", te: "శుభ సాయంత్రం" };
+    return prefixes[language] || prefixes.en;
+  };
+
+  const name = user?.full_name?.split(" ")[0] || "Friend";
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      {/* Hero Header */}
+      <div className="bg-gradient-to-br from-teal-600 to-teal-800 px-5 pt-6 pb-20 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-48 h-48 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3" />
+        <div className="absolute bottom-0 left-0 w-32 h-32 rounded-full bg-teal-500/30" />
+        <div className="relative z-10">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="text-teal-200 text-sm">{getGreeting()} 👋</p>
+              <h1 className="text-2xl font-bold text-white">{name}</h1>
+            </div>
+            <Link to={createPageUrl("Notifications")} className="relative w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+              <Bell className="w-5 h-5 text-white" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 bg-amber-400 rounded-full border-2 border-teal-700 flex items-center justify-center text-[9px] font-bold text-white px-0.5">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          </div>
+          <p className="text-teal-200/80 text-xs">{L.subtitle}</p>
+
+          {/* Stats pill */}
+          <div className="flex items-center gap-3 mt-4">
+            <div className="flex items-center gap-1.5 bg-white/20 rounded-full px-3 py-1.5">
+              <Heart className="w-3 h-3 text-rose-300" />
+              <span className="text-white text-xs font-medium">Stay Healthy</span>
+            </div>
+            <div className="flex items-center gap-1.5 bg-white/20 rounded-full px-3 py-1.5">
+              <TrendingUp className="w-3 h-3 text-green-300" />
+              <span className="text-white text-xs font-medium">{camps.length} Camps Near You</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-5 -mt-12 space-y-5 pb-6">
+        {/* Emergency CTA */}
+        <button
+          onClick={() => window.location.href = "tel:108"}
+          className="w-full flex items-center gap-4 bg-red-500 rounded-3xl px-5 py-4 shadow-xl shadow-red-200 tap-effect relative overflow-hidden"
+        >
+          <div className="emergency-pulse w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+            <Phone className="w-6 h-6 text-white" />
+          </div>
+          <div className="flex-1 text-left">
+            <p className="text-white font-bold text-sm">{L.emergency}</p>
+            <p className="text-red-100 text-xs">{L.emergencyDesc}</p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-white/60" />
+          <div className="absolute top-0 right-0 w-24 h-24 rounded-full bg-white/5 translate-x-1/3 -translate-y-1/3" />
+        </button>
+
+        {/* Quick Actions */}
+        <div>
+          <h2 className="text-sm font-bold text-slate-700 mb-3">{L.quickActions}</h2>
+          <div className="grid grid-cols-4 gap-3">
+            {QUICK_ACTIONS.map((action) => {
+              const Icon = action.icon;
+              return (
+                <Link
+                  key={action.page}
+                  to={createPageUrl(action.page)}
+                  className="flex flex-col items-center gap-1.5 tap-effect"
+                >
+                  <div className={`w-14 h-14 rounded-2xl ${action.color} flex items-center justify-center shadow-sm`}>
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <span className="text-[10px] font-medium text-slate-600 text-center leading-tight">
+                    {action.label[language] || action.label.en}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Upcoming Camps */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-bold text-slate-700">{L.upcomingCamps}</h2>
+            <Link to={createPageUrl("Camps")} className="text-xs text-teal-600 font-semibold flex items-center gap-0.5">
+              {L.viewAll} <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2].map(i => <div key={i} className="skeleton h-24 rounded-2xl" />)}
+            </div>
+          ) : camps.length === 0 ? (
+            <div className="text-center py-8 text-slate-400">
+              <Calendar className="w-8 h-8 mx-auto mb-2 opacity-40" />
+              <p className="text-xs">No upcoming camps</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {camps.map((camp) => (
+                <Link
+                  key={camp.id}
+                  to={createPageUrl("CampDetail") + `?id=${camp.id}`}
+                  className="block bg-white rounded-2xl p-4 shadow-sm border border-slate-100 card-hover"
+                >
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                      <p className="font-bold text-sm text-slate-800 leading-tight">
+                        {camp[`title_${language}`] || camp.title}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">{camp.organizer_name}</p>
+                    </div>
+                    <span className="text-xs bg-teal-100 text-teal-700 font-semibold px-2 py-1 rounded-full">
+                      {camp.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-teal-500" />
+                      {camp.village}, {camp.district}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-teal-500" />
+                      {camp.date}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {camp.checkup_types?.slice(0, 2).map((t, i) => (
+                      <span key={i} className="text-[10px] bg-slate-100 text-slate-600 rounded-full px-2 py-0.5">{t}</span>
+                    ))}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Health Tip Card */}
+        {tip && (
+          <div className="bg-gradient-to-r from-amber-400 to-amber-500 rounded-3xl p-5 shadow-lg shadow-amber-100 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-24 h-24 rounded-full bg-white/10 translate-x-1/3 -translate-y-1/3" />
+            <div className="flex items-center gap-2 mb-2">
+              <Star className="w-4 h-4 text-white" />
+              <p className="text-white/90 text-xs font-bold uppercase tracking-wide">{L.healthTip}</p>
+            </div>
+            <p className="text-white font-bold text-sm mb-3 leading-snug">
+              {tip[`title_${language}`] || tip.title}
+            </p>
+            <Link
+              to={createPageUrl("HealthTips")}
+              className="inline-flex items-center gap-1 text-amber-900 bg-white/30 rounded-full px-3 py-1.5 text-xs font-semibold"
+            >
+              {L.tipMore} <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,79 @@
+import React, { useEffect } from "react";
+import { createPageUrl } from "@/utils";
+import { useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Globe } from "lucide-react";
+
+const LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/699d5df713959ea83742b302/fd4c9e8db_swaasthyasaathi.jpeg";
+
+export default function Welcome() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Auto-redirect already logged-in users to their dashboard
+    base44.auth.me().then(user => {
+      if (user) {
+        const rolePages = {
+          admin: "AdminDashboard",
+          organizer: "OrganizerDashboard",
+          volunteer: "VolunteerHome",
+          villager: "Home",
+        };
+        navigate(createPageUrl(rolePages[user.role] || "Home"), { replace: true });
+      }
+    }).catch(() => {});
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-between bg-gradient-to-br from-teal-600 via-teal-700 to-teal-900 px-6 py-12">
+      {/* Top decoration */}
+      <div className="w-full flex justify-end">
+        <div className="flex items-center gap-1.5 bg-white/20 rounded-full px-3 py-1.5">
+          <Globe className="w-3.5 h-3.5 text-white" />
+          <span className="text-white text-xs font-semibold">EN | हिं | తె</span>
+        </div>
+      </div>
+
+      {/* Logo & Branding */}
+      <div className="flex flex-col items-center gap-6 animate-fade-in">
+        <div className="w-36 h-36 rounded-3xl bg-white shadow-2xl flex items-center justify-center overflow-hidden">
+          <img src={LOGO_URL} alt="Swasthya Saathi" className="w-full h-full object-contain p-2" />
+        </div>
+        <div className="text-center">
+          <h1 className="text-4xl font-black text-white tracking-tight">Swasthya</h1>
+          <h1 className="text-4xl font-black text-amber-400 tracking-tight">Saathi</h1>
+          <p className="text-teal-200 text-sm mt-2 font-medium">स्वास्थ्य साथी • ఆరోగ్య సాథి</p>
+          <p className="text-teal-300/80 text-xs mt-1">Rural Healthcare Companion</p>
+        </div>
+
+        {/* Feature pills */}
+        <div className="flex flex-wrap justify-center gap-2 mt-2">
+          {["🏥 Health Camps", "🤖 AI Doctor", "💊 Health Tips", "🆘 Emergency Help"].map(f => (
+            <span key={f} className="bg-white/15 text-white text-xs font-medium px-3 py-1.5 rounded-full">
+              {f}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div className="w-full space-y-3 animate-slide-up">
+        <button
+          onClick={() => navigate(createPageUrl("RoleSelection"))}
+          className="w-full py-4 bg-white text-teal-700 font-black text-base rounded-3xl shadow-xl tap-effect"
+        >
+          Get Started →
+        </button>
+        <button
+          onClick={() => navigate(createPageUrl("RoleSelection"))}
+          className="w-full py-4 bg-white/15 text-white font-semibold text-sm rounded-3xl tap-effect border border-white/30"
+        >
+          Already have an account? Sign In
+        </button>
+        <p className="text-center text-teal-300/60 text-xs mt-2">
+          Free • Private • Available in 3 languages
+        </p>
+      </div>
+    </div>
+  );
+}

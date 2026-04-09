@@ -1,0 +1,239 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { createPageUrl } from "@/utils";
+import { Link } from "react-router-dom";
+import { useApp } from "../components/AppContext";
+import { MapPin, Clock, Users, Search, Filter, Calendar, ChevronRight, CheckCircle } from "lucide-react";
+import CampRegistrationForm from "../components/camps/CampRegistrationForm";
+import { notifyOrganizerNewRegistration, sendRegistrationConfirmationEmail, sendOrganizerRegistrationEmail } from "../components/shared/NotificationService";
+
+const T = {
+  en: { title: "Health Camps", search: "Search camps...", all: "All", upcoming: "Upcoming", ongoing: "Ongoing", completed: "Completed", register: "Register", registered: "Registered", participants: "participants", noResults: "No camps found" },
+  hi: { title: "स्वास्थ्य शिविर", search: "शिविर खोजें...", all: "सभी", upcoming: "आगामी", ongoing: "चालू", completed: "पूर्ण", register: "पंजीकरण", registered: "पंजीकृत", participants: "प्रतिभागी", noResults: "कोई शिविर नहीं मिला" },
+  te: { title: "ఆరోగ్య శిబిరాలు", search: "శిబిరాలు వెతకండి...", all: "అన్నీ", upcoming: "రాబోయేవి", ongoing: "జరుగుతున్నవి", completed: "పూర్తయినవి", register: "నమోదు", registered: "నమోదు అయ్యారు", participants: "పాల్గొనేవారు", noResults: "శిబిరాలు కనుగొనబడలేదు" },
+};
+
+const STATUS_COLORS = {
+  upcoming: "bg-teal-100 text-teal-700",
+  ongoing: "bg-blue-100 text-blue-700",
+  completed: "bg-slate-100 text-slate-500",
+  cancelled: "bg-red-100 text-red-700",
+};
+
+const CHECKUP_ICONS = {
+  "Eye Checkup": "👁️",
+  "Dental": "🦷",
+  "General": "🩺",
+  "Blood Test": "🩸",
+  "BP Check": "❤️",
+  "Vaccination": "💉",
+};
+
+export default function Camps() {
+  const { language, user } = useApp() || {};
+  const L = T[language] || T.en;
+  const [camps, setCamps] = useState([]);
+  const [registrations, setRegistrations] = useState({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [regFormCamp, setRegFormCamp] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    const [campsData, myRegs] = await Promise.all([
+      base44.entities.HealthCamp.list("-date", 50),
+      user ? base44.entities.CampRegistration.filter({ user_id: user.id }) : Promise.resolve([]),
+    ]);
+    setCamps(campsData);
+    const regMap = {};
+    myRegs.forEach(r => { regMap[r.camp_id] = r; });
+    setRegistrations(regMap);
+    setLoading(false);
+  };
+
+  const handleRegisterClick = (camp) => {
+    if (!user) return;
+    setRegFormCamp(camp);
+  };
+
+  const handleRegisterSubmit = async (formData) => {
+    setSubmitting(true);
+    const reg = await base44.entities.CampRegistration.create({
+      ...formData,
+      status: "registered",
+    });
+    setRegistrations(prev => ({ ...prev, [formData.camp_id]: reg }));
+    if (regFormCamp) {
+      const registrantName = formData.user_name || user?.full_name;
+      // In-app notification
+      notifyOrganizerNewRegistration(regFormCamp, registrantName);
+      // Emails
+      sendRegistrationConfirmationEmail(user?.email, registrantName, regFormCamp);
+      base44.entities.User.filter({ id: regFormCamp.organizer_id }).then(([organizer]) => {
+        if (organizer?.email) sendOrganizerRegistrationEmail(organizer.email, organizer.full_name, regFormCamp, registrantName);
+      });
+    }
+    setRegFormCamp(null);
+    setSubmitting(false);
+  };
+
+  const filtered = camps.filter(c => {
+    const matchesFilter = filter === "all" || c.status === filter;
+    const matchesSearch = !search ||
+      c.title?.toLowerCase().includes(search.toLowerCase()) ||
+      c.village?.toLowerCase().includes(search.toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
+
+  const filters = [
+    { key: "all", label: L.all },
+    { key: "upcoming", label: L.upcoming },
+    { key: "ongoing", label: L.ongoing },
+    { key: "completed", label: L.completed },
+  ];
+
+  return (
+    <>
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="bg-gradient-to-br from-teal-600 to-teal-800 px-5 pt-6 pb-8">
+        <h1 className="text-2xl font-bold text-white mb-4">{L.title}</h1>
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder={L.search}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck="false"
+            className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white text-slate-700 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-teal-300 shadow-sm"
+          />
+        </div>
+      </div>
+
+      <div className="px-5 -mt-2">
+        {/* Filter pills */}
+        <div className="flex gap-2 overflow-x-auto pb-2 pt-4 no-scrollbar">
+          {filters.map(f => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all tap-effect ${
+                filter === f.key
+                  ? "bg-teal-600 text-white shadow-md shadow-teal-200"
+                  : "bg-white text-slate-600 border border-slate-200"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="py-4 space-y-4">
+          {loading ? (
+            Array(4).fill(0).map((_, i) => <div key={i} className="skeleton h-40 rounded-3xl" />)
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16">
+              <Calendar className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+              <p className="text-slate-400 text-sm">{L.noResults}</p>
+            </div>
+          ) : (
+            filtered.map(camp => {
+              const isRegistered = !!registrations[camp.id];
+              return (
+                <div key={camp.id} className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden card-hover">
+                  {camp.image_url && (
+                    <div className="h-32 bg-gradient-to-r from-teal-100 to-teal-200 flex items-center justify-center">
+                      <img src={camp.image_url} alt="" className="h-full w-full object-cover" />
+                    </div>
+                  )}
+                  {!camp.image_url && (
+                    <div className="h-20 bg-gradient-to-r from-teal-500 to-teal-600 flex items-center justify-center">
+                      <Calendar className="w-8 h-8 text-white/50" />
+                    </div>
+                  )}
+                  <div className="p-4">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1">
+                        <p className="font-bold text-sm text-slate-800 leading-tight">
+                          {camp[`title_${language}`] || camp.title}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-0.5">{camp.organization_name}</p>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${STATUS_COLORS[camp.status] || STATUS_COLORS.upcoming}`}>
+                        {camp.status?.toUpperCase()}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {camp.checkup_types?.map((t, i) => (
+                        <span key={i} className="text-[10px] bg-teal-50 text-teal-700 rounded-full px-2 py-0.5 font-medium">
+                          {CHECKUP_ICONS[t] || "🩺"} {t}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs text-slate-500 mb-3">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-teal-500" />
+                        {camp.village}, {camp.district}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-teal-500" />
+                        {camp.date} {camp.start_time && `• ${camp.start_time}`}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => !isRegistered && camp.status === "upcoming" && handleRegisterClick(camp)}
+                        className={`flex-1 py-3 rounded-2xl text-xs font-bold tap-effect transition-all ${
+                          isRegistered
+                            ? "bg-teal-50 text-teal-700 border border-teal-200"
+                            : camp.status === "upcoming"
+                            ? "bg-teal-600 text-white shadow-md shadow-teal-200"
+                            : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                        }`}
+                      >
+                        {isRegistered ? (
+                          <span className="flex items-center justify-center gap-1">
+                            <CheckCircle className="w-3.5 h-3.5" /> {L.registered}
+                          </span>
+                        ) : L.register}
+                      </button>
+                      <Link
+                        to={createPageUrl("CampDetail") + `?id=${camp.id}`}
+                        className="px-4 py-3 rounded-2xl bg-slate-100 text-slate-600 text-xs font-semibold flex items-center gap-1"
+                      >
+                        Details <ChevronRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+
+    {regFormCamp && (
+      <CampRegistrationForm
+        open={!!regFormCamp}
+        onOpenChange={(open) => !open && setRegFormCamp(null)}
+        camp={regFormCamp}
+        user={user}
+        onSubmit={handleRegisterSubmit}
+        isSubmitting={submitting}
+      />
+    )}
+  </>
+  );
+}

@@ -1,0 +1,276 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Send, Mic, MicOff, Volume2, VolumeX, Loader2, Bot, User, Sparkles } from 'lucide-react';
+import { useLanguage } from '../shared/LanguageContext';
+import ReactMarkdown from 'react-markdown';
+import { motion, AnimatePresence } from 'framer-motion';
+
+export default function AIChat({ user }) {
+  const { t, language } = useLanguage();
+  const [conversation, setConversation] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const scrollRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    initConversation();
+    initSpeechRecognition();
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const initConversation = async () => {
+    const conv = await base44.agents.createConversation({
+      agent_name: "health_assistant",
+      metadata: {
+        name: `Health Chat - ${user?.full_name || 'User'}`,
+        language: language
+      }
+    });
+    setConversation(conv);
+
+    const unsubscribe = base44.agents.subscribeToConversation(conv.id, (data) => {
+      setMessages(data.messages || []);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  };
+
+  const initSpeechRecognition = () => {
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      
+      const langCode = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-IN';
+      recognitionRef.current.lang = langCode;
+
+      recognitionRef.current.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(transcript);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  };
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) return;
+    
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      const langCode = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-IN';
+      recognitionRef.current.lang = langCode;
+      recognitionRef.current.start();
+      setIsListening(true);
+    }
+  };
+
+  const speakText = (text) => {
+    if (!ttsEnabled || !('speechSynthesis' in window)) return;
+    
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const langCode = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-IN';
+    utterance.lang = langCode;
+    utterance.rate = 0.9;
+    
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const sendMessage = async () => {
+    if (!input.trim() || !conversation || isLoading) return;
+
+    const userMessage = input.trim();
+    setInput('');
+    setIsLoading(true);
+
+    await base44.agents.addMessage(conversation, {
+      role: 'user',
+      content: userMessage
+    });
+  };
+
+  const getGreeting = () => {
+    if (language === 'hi') return 'नमस्ते! मैं स्वास्थ्य साथी हूं। आपके स्वास्थ्य से जुड़े किसी भी सवाल में मदद करने के लिए यहां हूं।';
+    if (language === 'te') return 'నమస్కారం! నేను స్వాస్థ్య సాథి. మీ ఆరోగ్య సంబంధిత ప్రశ్నలకు సహాయం చేయడానికి ఇక్కడ ఉన్నాను.';
+    return 'Hello! I am Swasthya Saathi. I am here to help you with any health-related questions.';
+  };
+
+  return (
+    <Card className="h-[600px] flex flex-col border-0 shadow-xl bg-gradient-to-b from-white to-emerald-50/30">
+      <CardHeader className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-t-lg pb-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-white/20 rounded-full">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-lg">{t('appName')} AI</CardTitle>
+              <p className="text-emerald-100 text-sm">{t('tagline')}</p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/20"
+            onClick={() => setTtsEnabled(!ttsEnabled)}
+          >
+            {ttsEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+          </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+        <ScrollArea ref={scrollRef} className="flex-1 p-4">
+          <div className="space-y-4">
+            {/* Welcome message */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex gap-3"
+            >
+              <div className="shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
+                <Bot className="h-4 w-4 text-white" />
+              </div>
+              <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm max-w-[85%] border border-emerald-100">
+                <p className="text-gray-700">{getGreeting()}</p>
+              </div>
+            </motion.div>
+
+            <AnimatePresence>
+              {messages.map((msg, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
+                >
+                  <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                    msg.role === 'user' 
+                      ? 'bg-gray-200' 
+                      : 'bg-gradient-to-br from-emerald-500 to-teal-500'
+                  }`}>
+                    {msg.role === 'user' 
+                      ? <User className="h-4 w-4 text-gray-600" />
+                      : <Bot className="h-4 w-4 text-white" />
+                    }
+                  </div>
+                  <div 
+                    className={`rounded-2xl p-4 max-w-[85%] ${
+                      msg.role === 'user' 
+                        ? 'bg-emerald-600 text-white rounded-tr-sm' 
+                        : 'bg-white shadow-sm border border-emerald-100 rounded-tl-sm'
+                    }`}
+                    onClick={() => msg.role === 'assistant' && speakText(msg.content)}
+                  >
+                    {msg.role === 'assistant' ? (
+                      <ReactMarkdown className="prose prose-sm max-w-none text-gray-700">
+                        {msg.content}
+                      </ReactMarkdown>
+                    ) : (
+                      <p>{msg.content}</p>
+                    )}
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+
+            {isLoading && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="flex gap-3"
+              >
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
+                  <Bot className="h-4 w-4 text-white" />
+                </div>
+                <div className="bg-white rounded-2xl rounded-tl-sm p-4 shadow-sm border border-emerald-100">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </div>
+        </ScrollArea>
+
+        <div className="p-4 border-t bg-white">
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              className={`shrink-0 ${isListening ? 'bg-red-100 border-red-300 text-red-600' : ''}`}
+              onClick={toggleListening}
+            >
+              {isListening ? (
+                <MicOff className="h-5 w-5 animate-pulse" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
+            </Button>
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={isListening ? t('listening') : t('askHealth')}
+              onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+              disabled={isListening}
+              className="flex-1"
+            />
+            <Button 
+              onClick={sendMessage}
+              disabled={!input.trim() || isLoading}
+              className="bg-emerald-600 hover:bg-emerald-700 shrink-0"
+            >
+              {isLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Send className="h-5 w-5" />
+              )}
+            </Button>
+          </div>
+          {isListening && (
+            <p className="text-center text-sm text-red-600 mt-2 animate-pulse">
+              🎤 {t('speakNow')}
+            </p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

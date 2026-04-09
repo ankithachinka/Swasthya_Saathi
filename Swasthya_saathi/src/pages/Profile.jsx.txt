@@ -1,0 +1,235 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useApp } from "../components/AppContext";
+import { createPageUrl } from "@/utils";
+import { useNavigate } from "react-router-dom";
+import { User, Building, Heart, LogOut, Save, Edit2, RefreshCw } from "lucide-react";
+import { INDIA_STATES, getDistricts } from "../lib/indiaLocations";
+
+const T = {
+  en: { title: "My Profile", edit: "Edit", save: "Save Changes", logout: "Logout", name: "Full Name", phone: "Phone", village: "Village", district: "District", state: "State", language: "Preferred Language", orgName: "Organization Name", orgType: "Organization Type", position: "Position", volunteerType: "Volunteer Type", role: "My Role", account: "Account" },
+  hi: { title: "मेरी प्रोफ़ाइल", edit: "संपादन", save: "बदलाव सहेजें", logout: "लॉगआउट", name: "पूरा नाम", phone: "फोन", village: "गांव", district: "जिला", state: "राज्य", language: "पसंदीदा भाषा", orgName: "संगठन नाम", orgType: "संगठन प्रकार", position: "पद", volunteerType: "स्वयंसेवक प्रकार", role: "मेरी भूमिका", account: "खाता" },
+  te: { title: "నా ప్రొఫైల్", edit: "సవరించు", save: "మార్పులు సేవ్ చేయి", logout: "లాగ్అవుట్", name: "పూర్తి పేరు", phone: "ఫోన్", village: "గ్రామం", district: "జిల్లా", state: "రాష్ట్రం", language: "ప్రాధాన్య భాష", orgName: "సంస్థ పేరు", orgType: "సంస్థ రకం", position: "స్థానం", volunteerType: "స్వచ్ఛంద రకం", role: "నా పాత్ర", account: "ఖాతా" },
+};
+
+const ROLE_CONFIG = {
+  villager: { emoji: "🏘️", label: "Villager", color: "from-blue-500 to-blue-600" },
+  organizer: { emoji: "🏥", label: "Camp Organizer", color: "from-teal-500 to-teal-600" },
+  volunteer: { emoji: "🤝", label: "Volunteer", color: "from-amber-500 to-amber-600" },
+  admin: { emoji: "🛡️", label: "Admin", color: "from-purple-500 to-purple-600" },
+};
+
+const LANG_OPTIONS = [
+  { value: "en", label: "🇬🇧 English" },
+  { value: "hi", label: "🇮🇳 हिंदी" },
+  { value: "te", label: "🏳️ తెలుగు" },
+];
+
+
+
+const inputClass = "w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-300";
+
+// Field is defined OUTSIDE the component to prevent cursor-jumping on re-render
+const Field = ({ label, value, editValue, onEdit, type = "text", options, editing }) => (
+  <div className="mb-4">
+    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1">{label}</label>
+    {editing ? (
+      options ? (
+        <select value={editValue || ""} onChange={e => onEdit(e.target.value)} className={inputClass}>
+          <option value="">Select...</option>
+          {options.map(o => <option key={o.value || o} value={o.value || o}>{o.label || o}</option>)}
+        </select>
+      ) : (
+        <input type={type} value={editValue || ""} onChange={e => onEdit(e.target.value)} className={inputClass} />
+      )
+    ) : (
+      <p className="text-sm font-semibold text-slate-800 px-1">{value || <span className="text-slate-300">Not set</span>}</p>
+    )}
+  </div>
+);
+
+export default function Profile() {
+  const { user, setUser, setLanguage, language, role } = useApp() || {};
+  const navigate = useNavigate();
+  const L = T[language] || T.en;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (user) setForm({ ...user });
+  }, [user]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    await base44.auth.updateMe({
+      phone: form.phone,
+      village: form.village,
+      district: form.district,
+      state: form.state,
+      preferred_language: form.preferred_language,
+      organization_name: form.organization_name,
+      organization_type: form.organization_type,
+      position: form.position,
+      volunteer_type: form.volunteer_type,
+    });
+    setUser(prev => ({ ...prev, ...form }));
+    if (form.preferred_language) setLanguage(form.preferred_language);
+    setSaving(false);
+    setSaved(true);
+    setEditing(false);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const rc = ROLE_CONFIG[role] || ROLE_CONFIG.villager;
+
+  const stateOptions = INDIA_STATES.map(s => ({ value: s, label: s }));
+  const districtOptions = getDistricts(form.state).map(d => ({ value: d, label: d }));
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      {/* Header */}
+      <div className={`bg-gradient-to-br ${rc.color} px-5 pt-6 pb-20 relative overflow-hidden`}>
+        <div className="absolute top-0 right-0 w-48 h-48 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3" />
+        <div className="flex items-center justify-between relative z-10">
+          <h1 className="text-xl font-bold text-white">{L.title}</h1>
+          <button
+            onClick={() => editing ? handleSave() : setEditing(true)}
+            className="flex items-center gap-1.5 bg-white/20 text-white px-3 py-2 rounded-2xl text-xs font-bold tap-effect"
+          >
+            {editing ? <><Save className="w-3.5 h-3.5" />{saving ? "Saving..." : L.save}</> : <><Edit2 className="w-3.5 h-3.5" />{L.edit}</>}
+          </button>
+        </div>
+      </div>
+
+      <div className="px-5 -mt-12 pb-28">
+        {/* Avatar Card */}
+        <div className="bg-white rounded-3xl p-5 shadow-md border border-slate-100 mb-5 flex items-center gap-4">
+          <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${rc.color} flex items-center justify-center text-2xl shadow-lg`}>
+            {rc.emoji}
+          </div>
+          <div className="flex-1">
+            <h2 className="text-lg font-black text-slate-800">{user?.full_name}</h2>
+            <p className="text-xs text-slate-400">{user?.email}</p>
+            <span className={`inline-block text-xs font-bold px-2 py-0.5 rounded-full mt-1 bg-gradient-to-r ${rc.color} text-white`}>
+              {rc.label}
+            </span>
+          </div>
+          {saved && (
+            <span className="text-xs text-teal-600 font-bold bg-teal-50 px-2 py-1 rounded-full">✓ Saved</span>
+          )}
+        </div>
+
+        {/* Info Card */}
+        <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 mb-4">
+          <div className="flex items-center gap-2 mb-4">
+            <User className="w-4 h-4 text-teal-600" />
+            <p className="text-sm font-bold text-slate-700">Personal Info</p>
+          </div>
+
+          <Field editing={editing} label={L.phone} value={user?.phone} editValue={form.phone} onEdit={v => setForm(p => ({ ...p, phone: v }))} type="tel" />
+          <Field editing={editing} label={L.village} value={user?.village} editValue={form.village} onEdit={v => setForm(p => ({ ...p, village: v }))} />
+          <Field
+            editing={editing}
+            label={L.state}
+            value={user?.state}
+            editValue={form.state}
+            onEdit={v => setForm(p => ({ ...p, state: v, district: "" }))}
+            options={stateOptions}
+          />
+          <div className="mb-4">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1">{L.district}</label>
+            {editing ? (
+              <select
+                value={form.district || ""}
+                onChange={e => setForm(p => ({ ...p, district: e.target.value }))}
+                className={inputClass}
+                disabled={!form.state}
+              >
+                <option value="">{form.state ? "Select District" : "Select State first"}</option>
+                {districtOptions.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            ) : (
+              <p className="text-sm font-semibold text-slate-800 px-1">{user?.district || <span className="text-slate-300">Not set</span>}</p>
+            )}
+          </div>
+          <Field
+            editing={editing}
+            label={L.language}
+            value={LANG_OPTIONS.find(l => l.value === user?.preferred_language)?.label || "English"}
+            editValue={form.preferred_language || "en"}
+            onEdit={v => setForm(p => ({ ...p, preferred_language: v }))}
+            options={LANG_OPTIONS}
+          />
+        </div>
+
+        {/* Role-specific fields */}
+        {role === "organizer" && (
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 mb-4">
+            <div className="flex items-center gap-2 mb-4">
+              <Building className="w-4 h-4 text-teal-600" />
+              <p className="text-sm font-bold text-slate-700">Organization Info</p>
+            </div>
+            <Field editing={editing} label={L.orgName} value={user?.organization_name} editValue={form.organization_name} onEdit={v => setForm(p => ({ ...p, organization_name: v }))} />
+            <Field editing={editing} label={L.position} value={user?.position} editValue={form.position} onEdit={v => setForm(p => ({ ...p, position: v }))} />
+            <Field
+              editing={editing}
+              label={L.orgType}
+              value={user?.organization_type}
+              editValue={form.organization_type || "hospital"}
+              onEdit={v => setForm(p => ({ ...p, organization_type: v }))}
+              options={[
+                { value: "hospital", label: "🏥 Hospital" },
+                { value: "ngo", label: "🤝 NGO" },
+                { value: "government", label: "🏛️ Government" },
+                { value: "private", label: "🏢 Private" },
+                { value: "other", label: "📦 Other" },
+              ]}
+            />
+          </div>
+        )}
+
+        {role === "volunteer" && (
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 mb-4">
+            <div className="flex items-center gap-2 mb-4">
+              <Heart className="w-4 h-4 text-amber-500" />
+              <p className="text-sm font-bold text-slate-700">Volunteer Info</p>
+            </div>
+            <Field
+              editing={editing}
+              label={L.volunteerType}
+              value={user?.volunteer_type?.replace("_", " ")}
+              editValue={form.volunteer_type || "asha_worker"}
+              onEdit={v => setForm(p => ({ ...p, volunteer_type: v }))}
+              options={[
+                { value: "asha_worker", label: "👩‍⚕️ ASHA Worker" },
+                { value: "sachivalayam_member", label: "🏛️ Sachivalayam Member" },
+                { value: "anganwadi_worker", label: "👶 Anganwadi Worker" },
+                { value: "other", label: "🤝 Other Volunteer" },
+              ]}
+            />
+          </div>
+        )}
+
+        {/* Change Role */}
+        <button
+          onClick={() => navigate(createPageUrl("RoleSelection"))}
+          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-teal-100 text-teal-600 font-semibold text-sm tap-effect hover:bg-teal-50 transition-all mb-3"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Change Role
+        </button>
+
+        {/* Logout */}
+        <button
+          onClick={() => base44.auth.logout()}
+          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-red-100 text-red-500 font-semibold text-sm tap-effect hover:bg-red-50 transition-all"
+        >
+          <LogOut className="w-4 h-4" />
+          {L.logout}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,245 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useApp } from "../components/AppContext";
+import { Calendar, Plus, CheckCircle, ChevronLeft } from "lucide-react";
+import { notifyVillagersAboutNewCamp, notifyVolunteersAboutNewCamp } from "../components/shared/NotificationService";
+import { INDIA_STATES, getDistricts } from "../lib/indiaLocations";
+
+const T = {
+  en: { title: "Create Health Camp", submit: "Submit Camp", success: "Camp created!", org: "Organization Type", checkup: "Checkup Types", addCheckup: "Add checkup type", date: "Date", startTime: "Start Time", endTime: "End Time", village: "Village", district: "District", state: "State", address: "Full Address", campTitle: "Camp Title", campDesc: "Description", maxParticipants: "Max Participants" },
+  hi: { title: "शिविर बनाएं", submit: "शिविर जमा करें", success: "शिविर बनाया गया!", org: "संगठन प्रकार", checkup: "जांच प्रकार", addCheckup: "जांच प्रकार जोड़ें", date: "तारीख", startTime: "शुरुआत समय", endTime: "समाप्ति समय", village: "गांव", district: "जिला", state: "राज्य", address: "पूरा पता", campTitle: "शिविर शीर्षक", campDesc: "विवरण", maxParticipants: "अधिकतम प्रतिभागी" },
+  te: { title: "శిబిరం సృష్టించు", submit: "శిబిరం సమర్పించు", success: "శిబిరం సృష్టించబడింది!", org: "సంస్థ రకం", checkup: "తనిఖీ రకాలు", addCheckup: "తనిఖీ రకం జోడించు", date: "తేదీ", startTime: "ప్రారంభ సమయం", endTime: "ముగింపు సమయం", village: "గ్రామం", district: "జిల్లా", state: "రాష్ట్రం", address: "పూర్తి చిరునామా", campTitle: "శిబిర శీర్షిక", campDesc: "వివరణ", maxParticipants: "గరిష్ట పాల్గొనేవారు" },
+};
+
+const ORG_TYPES = [
+  { value: "hospital", label: "🏥 Hospital" },
+  { value: "ngo", label: "🤝 NGO" },
+  { value: "government", label: "🏛️ Government" },
+  { value: "private", label: "🏢 Private" },
+  { value: "other", label: "📦 Other" },
+];
+
+const CHECKUP_OPTIONS = [
+  "General Health", "Eye Checkup", "Dental", "Blood Test", "BP Check",
+  "Vaccination", "Diabetes Screening", "Cancer Screening", "Nutrition", "Mother & Child",
+];
+
+const inputClass = "w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-300 placeholder-slate-300";
+
+// Defined outside component to prevent cursor-jumping on re-render
+const Field = ({ label, children }) => (
+  <div>
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">{label}</label>
+    {children}
+  </div>
+);
+
+export default function CreateCamp() {
+  const { language, user } = useApp() || {};
+  const L = T[language] || T.en;
+  const [form, setForm] = useState({
+    title: "", description: "", organization_type: "", checkup_types: [],
+    date: "", start_time: "", end_time: "", village: "", district: "", state: "",
+    address: "", max_participants: 100,
+  });
+  const [customCheckup, setCustomCheckup] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const districts = getDistricts(form.state);
+
+  const toggleCheckup = (type) => {
+    setForm(prev => ({
+      ...prev,
+      checkup_types: prev.checkup_types.includes(type)
+        ? prev.checkup_types.filter(t => t !== type)
+        : [...prev.checkup_types, type],
+    }));
+  };
+
+  const addCustomCheckup = () => {
+    if (customCheckup.trim()) {
+      setForm(prev => ({ ...prev, checkup_types: [...prev.checkup_types, customCheckup.trim()] }));
+      setCustomCheckup("");
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!form.title || !form.date || !form.village) return;
+    setLoading(true);
+    const camp = await base44.entities.HealthCamp.create({
+      ...form,
+      organizer_id: user?.id,
+      organizer_name: user?.full_name,
+      organization_name: user?.organization_name,
+      status: "upcoming",
+    });
+    const allUsers = await base44.entities.User.list();
+    await Promise.all([
+      notifyVillagersAboutNewCamp(camp, allUsers),
+      notifyVolunteersAboutNewCamp(camp, allUsers),
+      ...allUsers
+        .filter(u => u.email)
+        .map(u =>
+          base44.integrations.Core.SendEmail({
+            to: u.email,
+            subject: `🏥 New Health Camp: ${camp.title}`,
+            body: `Dear ${u.full_name || "Community Member"},\n\nA new health camp has been scheduled in your area!\n\n📋 Camp: ${camp.title}\n📍 Location: ${camp.village}${camp.district ? ", " + camp.district : ""}${camp.state ? ", " + camp.state : ""}\n📅 Date: ${camp.date}${camp.start_time ? "\n⏰ Time: " + camp.start_time + (camp.end_time ? " - " + camp.end_time : "") : ""}${camp.checkup_types?.length ? "\n🩺 Services: " + camp.checkup_types.join(", ") : ""}\n\nDon't miss this free health checkup opportunity. Open the Swasthya Saathi app to register.\n\nStay Healthy,\nSwasthya Saathi Team`,
+          })
+        ),
+    ]);
+    setSuccess(true);
+    setLoading(false);
+  };
+
+  if (success) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] px-6">
+        <div className="w-20 h-20 rounded-full bg-teal-100 flex items-center justify-center mb-4 animate-bounce-soft">
+          <CheckCircle className="w-10 h-10 text-teal-600" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-800 mb-2">{L.success}</h2>
+        <p className="text-slate-500 text-sm text-center mb-6">Your camp has been submitted and is awaiting participants.</p>
+        <button onClick={() => window.history.back()} className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-semibold text-sm tap-effect">
+          Go Back
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="bg-gradient-to-br from-teal-600 to-teal-800 px-5 pt-6 pb-8">
+        <div className="flex items-center gap-3 mb-2">
+          <button onClick={() => window.history.back()} className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+            <ChevronLeft className="w-4 h-4 text-white" />
+          </button>
+          <h1 className="text-xl font-bold text-white">{L.title}</h1>
+        </div>
+      </div>
+
+      <div className="px-5 py-6 space-y-5">
+        <Field label={L.campTitle}>
+          <input className={inputClass} placeholder="e.g. Eye Care Camp 2024" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} autoComplete="off" autoCorrect="off" />
+        </Field>
+
+        <Field label={L.campDesc}>
+          <textarea className={inputClass + " h-24 resize-none"} placeholder="Describe the camp..." value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} autoComplete="off" autoCorrect="off" />
+        </Field>
+
+        <Field label={L.org}>
+          <div className="grid grid-cols-2 gap-2">
+            {ORG_TYPES.map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setForm(p => ({ ...p, organization_type: opt.value }))}
+                className={`flex items-center gap-2 px-3 py-3 rounded-2xl border-2 text-sm font-medium transition-all tap-effect ${
+                  form.organization_type === opt.value ? "border-teal-500 bg-teal-50 text-teal-700" : "border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+
+        <Field label={L.checkup}>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {CHECKUP_OPTIONS.map(opt => (
+              <button
+                key={opt}
+                onClick={() => toggleCheckup(opt)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all tap-effect ${
+                  form.checkup_types.includes(opt) ? "bg-teal-600 text-white border-teal-600" : "bg-white text-slate-600 border-slate-200"
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              className={inputClass + " flex-1"}
+              placeholder={L.addCheckup}
+              value={customCheckup}
+              onChange={e => setCustomCheckup(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && addCustomCheckup()}
+            />
+            <button onClick={addCustomCheckup} className="w-10 h-10 rounded-2xl bg-teal-600 flex items-center justify-center">
+              <Plus className="w-4 h-4 text-white" />
+            </button>
+          </div>
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={L.date}>
+            <input type="date" className={inputClass} value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} />
+          </Field>
+          <Field label={L.maxParticipants}>
+            <input type="number" className={inputClass} value={form.max_participants} onChange={e => setForm(p => ({ ...p, max_participants: parseInt(e.target.value) }))} />
+          </Field>
+          <Field label={L.startTime}>
+            <input type="time" className={inputClass} value={form.start_time} onChange={e => setForm(p => ({ ...p, start_time: e.target.value }))} />
+          </Field>
+          <Field label={L.endTime}>
+            <input type="time" className={inputClass} value={form.end_time} onChange={e => setForm(p => ({ ...p, end_time: e.target.value }))} />
+          </Field>
+        </div>
+
+        <Field label={L.state}>
+          <select
+            className={inputClass}
+            value={form.state}
+            onChange={e => setForm(p => ({ ...p, state: e.target.value, district: "", village: "" }))}
+          >
+            <option value="">Select State</option>
+            {INDIA_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
+
+        <Field label={L.district}>
+          <select
+            className={inputClass}
+            value={form.district}
+            onChange={e => setForm(p => ({ ...p, district: e.target.value, village: "" }))}
+            disabled={!form.state}
+          >
+            <option value="">{form.state ? "Select District" : "Select State first"}</option>
+            {districts.map(d => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </Field>
+
+        <Field label={L.village}>
+          <input
+            className={inputClass}
+            placeholder="Enter village name"
+            value={form.village}
+            onChange={e => setForm(p => ({ ...p, village: e.target.value }))}
+            autoComplete="off"
+            autoCorrect="off"
+            disabled={!form.district}
+          />
+          {!form.district && (
+            <p className="text-xs text-slate-400 mt-1 px-1">Select a district first</p>
+          )}
+        </Field>
+
+        <Field label={L.address}>
+          <textarea className={inputClass + " h-20 resize-none"} placeholder="Full address..." value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} />
+        </Field>
+
+        <button
+          onClick={handleSubmit}
+          disabled={loading || !form.title || !form.date || !form.village}
+          className={`w-full py-4 rounded-2xl font-bold text-sm transition-all tap-effect ${
+            !loading && form.title && form.date && form.village
+              ? "bg-gradient-to-r from-teal-600 to-teal-700 text-white shadow-lg shadow-teal-200"
+              : "bg-slate-100 text-slate-400"
+          }`}
+        >
+          {loading ? "Submitting..." : L.submit}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,239 @@
+import React, { useState, useEffect } from "react";
+import { AppContext } from "./components/AppContext";
+export { useApp } from "./components/AppContext";
+import { Link, useLocation } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { base44 } from "@/api/base44Client";
+import {
+  Home, Calendar, MessageCircle, BookOpen, User, Bell,
+  Shield, BarChart2, Users, Settings, Heart, ChevronLeft,
+  Menu, X, Globe
+} from "lucide-react";
+
+
+const LANGUAGES = {
+  en: { label: "English", flag: "🇬🇧" },
+  hi: { label: "हिंदी", flag: "🇮🇳" },
+  te: { label: "తెలుగు", flag: "🏳️" },
+};
+
+const NAV_ITEMS = {
+  villager: [
+    { label: { en: "Home", hi: "होम", te: "హోమ్" }, icon: Home, page: "Home" },
+    { label: { en: "Camps", hi: "शिविर", te: "శిబిరాలు" }, icon: Calendar, page: "Camps" },
+    { label: { en: "AI Chat", hi: "AI चैट", te: "AI చాట్" }, icon: MessageCircle, page: "AiChat" },
+    { label: { en: "Tips", hi: "सुझाव", te: "చిట్కాలు" }, icon: BookOpen, page: "HealthTips" },
+    { label: { en: "Profile", hi: "प्रोफ़ाइल", te: "ప్రొఫైల్" }, icon: User, page: "Profile" },
+  ],
+  organizer: [
+    { label: { en: "Dashboard", hi: "डैशबोर्ड", te: "డాష్‌బోర్డ్" }, icon: BarChart2, page: "OrganizerDashboard" },
+    { label: { en: "Camps", hi: "शिविर", te: "శిబిరాలు" }, icon: Calendar, page: "ManageCamps" },
+    { label: { en: "AI Chat", hi: "AI चैट", te: "AI చాట్" }, icon: MessageCircle, page: "AiChat" },
+    { label: { en: "Profile", hi: "प्रोफ़ाइल", te: "ప్రొఫైల్" }, icon: User, page: "Profile" },
+  ],
+  volunteer: [
+    { label: { en: "Home", hi: "होम", te: "హోమ్" }, icon: Home, page: "VolunteerHome" },
+    { label: { en: "Camps", hi: "शिविर", te: "శిబిరాలు" }, icon: Calendar, page: "Camps" },
+    { label: { en: "Notifications", hi: "सूचनाएं", te: "నోటిఫికేషన్లు" }, icon: Bell, page: "Notifications" },
+    { label: { en: "Profile", hi: "प्रोफ़ाइल", te: "ప్రొఫైల్" }, icon: User, page: "Profile" },
+  ],
+  admin: [
+    { label: { en: "Analytics", hi: "विश्लेषण", te: "విశ్లేషణ" }, icon: BarChart2, page: "AdminDashboard" },
+    { label: { en: "Users", hi: "उपयोगकर्ता", te: "వినియోగదారులు" }, icon: Users, page: "AdminUsers" },
+    { label: { en: "Camps", hi: "शिविर", te: "శిబిరాలు" }, icon: Calendar, page: "ManageCamps" },
+    { label: { en: "Settings", hi: "सेटिंग्स", te: "సెట్టింగ్లు" }, icon: Settings, page: "Profile" },
+  ],
+};
+
+const PAGES_WITHOUT_NAV = ["Login", "Onboarding", "Welcome", "RoleSelection", "ApplyRole"];
+const PAGES_WITHOUT_BACK = ["Home", "OrganizerDashboard", "VolunteerHome", "AdminDashboard", "Login", "Onboarding", "Welcome", "RoleSelection", "ApplyRole"];
+
+export default function Layout({ children, currentPageName }) {
+  const [user, setUser] = useState(null);
+  const [language, setLanguage] = useState("en");
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const location = useLocation();
+
+  useEffect(() => {
+    let unsubscribe;
+    loadUser().then(unsub => { unsubscribe = unsub; });
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, []);
+
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadUser = async () => {
+    try {
+      const u = await base44.auth.me();
+      setUser(u);
+      if (u?.preferred_language) setLanguage(u.preferred_language);
+      // Load unread notifications count
+      const notifs = await base44.entities.Notification.filter({ user_id: u.id, is_read: false }, "-created_date", 50);
+      setUnreadCount(notifs.length);
+
+      // Subscribe to real-time notification updates
+      const unsubscribe = base44.entities.Notification.subscribe((event) => {
+        if (event.type === "create" && event.data?.user_id === u.id && !event.data?.is_read) {
+          setUnreadCount(prev => prev + 1);
+        } else if (event.type === "update" && event.data?.user_id === u.id) {
+          if (event.data?.is_read) {
+            setUnreadCount(prev => Math.max(0, prev - 1));
+          }
+        }
+      });
+      setLoading(false);
+      return unsubscribe;
+    } catch {
+      setUser(null);
+      setLoading(false);
+    }
+  };
+
+  const role = user?.role || "villager";
+  const navItems = NAV_ITEMS[role] || NAV_ITEMS.villager;
+  const showNav = !PAGES_WITHOUT_NAV.includes(currentPageName) && user;
+  const showBack = !PAGES_WITHOUT_BACK.includes(currentPageName) && user;
+
+  const t = (key, translations) => {
+    if (translations && translations[language]) return translations[language];
+    return key;
+  };
+
+  const getRoleBadgeColor = () => {
+    const colors = {
+      admin: "bg-purple-100 text-purple-700",
+      organizer: "bg-teal-100 text-teal-700",
+      volunteer: "bg-amber-100 text-amber-700",
+      villager: "bg-blue-100 text-blue-700",
+    };
+    return colors[role] || colors.villager;
+  };
+
+  const getRoleLabel = () => {
+    const labels = {
+      admin: { en: "Admin", hi: "एडमिन", te: "అడ్మిన్" },
+      organizer: { en: "Organizer", hi: "आयोजक", te: "నిర్వాహకుడు" },
+      volunteer: { en: "Volunteer", hi: "स्वयंसेवक", te: "స్వచ్ఛంద సేవకుడు" },
+      villager: { en: "Villager", hi: "ग्रामीण", te: "గ్రామస్థుడు" },
+    };
+    return (labels[role] || labels.villager)[language] || role;
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-teal-700 to-teal-900">
+        <div className="w-20 h-20 rounded-3xl bg-white shadow-lg flex items-center justify-center mb-4 animate-pulse overflow-hidden">
+          <img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/699d5df713959ea83742b302/fd4c9e8db_swaasthyasaathi.jpeg" alt="Logo" className="w-full h-full object-contain p-2" />
+        </div>
+        <p className="text-white/80 text-sm font-medium">Swasthya Saathi</p>
+      </div>
+    );
+  }
+
+  return (
+    <AppContext.Provider value={{ user, setUser, language, setLanguage, t, role, unreadCount }}>
+      <div className="flex flex-col min-h-screen bg-[#F8FAFC]">
+        {/* Top Header */}
+        {showNav && (
+          <header className="sticky top-0 z-50 bg-white border-b border-slate-200 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {showBack ? (
+                  <button
+                    onClick={() => window.history.back()}
+                    className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center tap-effect"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-slate-600" />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-white border border-slate-100 overflow-hidden flex items-center justify-center shadow-sm">
+                      <img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/699d5df713959ea83742b302/fd4c9e8db_swaasthyasaathi.jpeg" alt="Logo" className="w-full h-full object-contain p-0.5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-teal-700 leading-none">Swasthya</p>
+                      <p className="text-xs font-bold text-amber-500 leading-none">Saathi</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Language Switcher */}
+                <div className="relative">
+                  <button
+                    onClick={() => setLangMenuOpen(!langMenuOpen)}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-teal-50 border border-teal-100 tap-effect"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-teal-600" />
+                    <span className="text-xs font-semibold text-teal-700">{language.toUpperCase()}</span>
+                  </button>
+                  {langMenuOpen && (
+                    <div className="absolute right-0 top-10 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden z-50 animate-slide-up">
+                      {Object.entries(LANGUAGES).map(([code, { label, flag }]) => (
+                        <button
+                          key={code}
+                          onClick={() => { setLanguage(code); setLangMenuOpen(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-slate-50 transition-colors ${language === code ? "bg-teal-50 text-teal-700 font-semibold" : "text-slate-700"}`}
+                        >
+                          <span>{flag}</span>
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Role Badge */}
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${getRoleBadgeColor()}`}>
+                  {getRoleLabel()}
+                </span>
+              </div>
+            </div>
+          </header>
+        )}
+
+        {/* Page Content */}
+        <main className={`flex-1 ${showNav ? "pb-20" : ""}`}>
+          {children}
+        </main>
+
+        {/* Bottom Navigation */}
+        {showNav && (
+          <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-slate-200 bottom-nav z-50">
+            <div className="flex items-center justify-around px-2 pt-2 pb-3">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = currentPageName === item.page;
+                const label = item.label[language] || item.label.en;
+                return (
+                  <Link
+                    key={item.page}
+                    to={createPageUrl(item.page)}
+                    className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl transition-all duration-200 tap-effect ${
+                      isActive ? "bg-teal-50" : ""
+                    }`}
+                  >
+                    <div className={`w-6 h-6 flex items-center justify-center ${isActive ? "text-teal-600" : "text-slate-400"}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className={`text-[10px] font-medium ${isActive ? "text-teal-600" : "text-slate-400"}`}>
+                      {label}
+                    </span>
+                    {isActive && <div className="w-1 h-1 rounded-full bg-teal-500" />}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+
+        {/* Language menu backdrop */}
+        {langMenuOpen && (
+          <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} />
+        )}
+      </div>
+    </AppContext.Provider>
+  );
+}

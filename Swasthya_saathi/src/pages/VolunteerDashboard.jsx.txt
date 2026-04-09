@@ -1,0 +1,174 @@
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Calendar, MapPin, Clock, Users, Heart, Loader2 } from 'lucide-react';
+import { useLanguage } from '../components/shared/LanguageContext';
+import StatsCard from '../components/dashboard/StatsCard';
+import CampCard from '../components/camps/CampCard';
+import { format } from 'date-fns';
+import { motion } from 'framer-motion';
+
+export default function VolunteerDashboard() {
+  const { t } = useLanguage();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      const isAuth = await base44.auth.isAuthenticated();
+      if (isAuth) {
+        const userData = await base44.auth.me();
+        setUser(userData);
+        if (userData.role !== 'volunteer' && userData.role !== 'admin') {
+          window.location.href = '/';
+        }
+      } else {
+        base44.auth.redirectToLogin();
+      }
+    };
+    loadUser();
+  }, []);
+
+  const { data: allCamps = [], isLoading } = useQuery({
+    queryKey: ['all-camps-volunteer'],
+    queryFn: () => base44.entities.HealthCamp.list('-date')
+  });
+
+  const assignedCamps = allCamps.filter(camp => 
+    camp.assigned_volunteers?.includes(user?.id)
+  );
+
+  const upcomingAssigned = assignedCamps.filter(c => c.status === 'upcoming');
+  const completedAssigned = assignedCamps.filter(c => c.status === 'completed');
+
+  // Also show camps in user's area
+  const areaCamps = allCamps.filter(camp => 
+    camp.status === 'upcoming' &&
+    !camp.assigned_volunteers?.includes(user?.id) &&
+    (camp.village?.toLowerCase() === user?.village?.toLowerCase() ||
+     camp.district?.toLowerCase() === user?.district?.toLowerCase())
+  );
+
+  const volunteerTypeLabels = {
+    asha_worker: t('ashaWorker'),
+    sachivalayam_member: t('sachivalayamMember'),
+    anganwadi_worker: t('anganwadiWorker'),
+    other: t('other')
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-amber-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-white">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white py-8">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex items-center gap-6">
+            <Avatar className="h-16 w-16 border-4 border-white/30">
+              <AvatarImage src={user.profile_photo} />
+              <AvatarFallback className="bg-amber-700 text-xl">
+                {user.full_name?.charAt(0) || 'V'}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-3">
+                <Heart className="h-7 w-7" />
+                {t('welcome')}, {user.full_name}
+              </h1>
+              <div className="flex items-center gap-2 mt-2">
+                <Badge className="bg-white/20 text-white border-0">
+                  {volunteerTypeLabels[user.volunteer_type] || 'Volunteer'}
+                </Badge>
+                {user.village && (
+                  <Badge className="bg-white/20 text-white border-0">
+                    <MapPin className="h-3 w-3 mr-1" />
+                    {user.village}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+        {/* Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <StatsCard
+            title={t('assignedCamps')}
+            value={assignedCamps.length}
+            icon={Calendar}
+            color="amber"
+          />
+          <StatsCard
+            title={t('upcoming')}
+            value={upcomingAssigned.length}
+            icon={Clock}
+            color="emerald"
+          />
+          <StatsCard
+            title={t('completed')}
+            value={completedAssigned.length}
+            icon={Users}
+            color="blue"
+          />
+        </div>
+
+        {/* Assigned Camps */}
+        <Card className="border-0 shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-amber-600" />
+              {t('assignedCamps')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="text-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-amber-600" />
+              </div>
+            ) : assignedCamps.length === 0 ? (
+              <div className="text-center py-12 text-gray-500">
+                <Calendar className="h-12 w-12 mx-auto mb-4 opacity-30" />
+                <p>No camps assigned yet</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {assignedCamps.map(camp => (
+                  <CampCard key={camp.id} camp={camp} />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Camps in Your Area */}
+        {areaCamps.length > 0 && (
+          <Card className="border-0 shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-emerald-600" />
+                {t('upcomingCamps')} in Your Area
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {areaCamps.slice(0, 6).map(camp => (
+                  <CampCard key={camp.id} camp={camp} />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,63 @@
+{
+  "name": "CampRegistration",
+  "type": "object",
+  "properties": {
+    "camp_id": {
+      "type": "string",
+      "description": "ID of the health camp"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "ID of the registering user"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Name of the user"
+    },
+    "user_phone": {
+      "type": "string",
+      "description": "Phone number"
+    },
+    "user_village": {
+      "type": "string",
+      "description": "Village of the user"
+    },
+    "age": {
+      "type": "number",
+      "description": "Age of participant"
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female",
+        "other"
+      ],
+      "description": "Gender"
+    },
+    "health_concerns": {
+      "type": "string",
+      "description": "Any specific health concerns"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "registered",
+        "attended",
+        "no_show",
+        "cancelled"
+      ],
+      "default": "registered",
+      "description": "Registration status"
+    },
+    "attended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the person attended"
+    }
+  },
+  "required": [
+    "camp_id",
+    "user_id"
+  ]
+}

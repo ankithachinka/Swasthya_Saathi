@@ -1,0 +1,188 @@
+import React, { useState, useEffect } from "react";
+import { createPageUrl } from "@/utils";
+import { useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { ChevronRight, ChevronLeft } from "lucide-react";
+
+const LOGO_URL = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/699d5df713959ea83742b302/fd4c9e8db_swaasthyasaathi.jpeg";
+
+const ROLES = [
+  {
+    key: "villager",
+    emoji: "🏘️",
+    title: "Villager",
+    title_hi: "ग्रामीण",
+    title_te: "గ్రామస్థుడు",
+    desc: "Find health camps, get AI health advice, access tips",
+    desc_hi: "स्वास्थ्य शिविर खोजें, AI सलाह पाएं",
+    desc_te: "ఆరోగ్య శిబిరాలు కనుగొనండి, AI సలహా పొందండి",
+    color: "from-blue-500 to-blue-600",
+    bg: "bg-blue-50",
+    border: "border-blue-200",
+  },
+  {
+    key: "organizer",
+    emoji: "🏥",
+    title: "Camp Organizer",
+    title_hi: "शिविर आयोजक",
+    title_te: "శిబిర నిర్వాహకుడు",
+    desc: "Create & manage health camps, track registrations",
+    desc_hi: "शिविर बनाएं और प्रबंधित करें",
+    desc_te: "శిబిరాలు సృష్టించండి మరియు నిర్వహించండి",
+    color: "from-teal-500 to-teal-600",
+    bg: "bg-teal-50",
+    border: "border-teal-200",
+  },
+  {
+    key: "volunteer",
+    emoji: "🤝",
+    title: "Volunteer",
+    title_hi: "स्वयंसेवक",
+    title_te: "స్వచ్ఛంద సేవకుడు",
+    desc: "Support camps, assist villagers, spread awareness",
+    desc_hi: "शिविरों में सहायता करें, जागरूकता फैलाएं",
+    desc_te: "శిబిరాలకు సహాయం చేయండి, అవగాహన వ్యాప్తి చేయండి",
+    color: "from-amber-500 to-amber-600",
+    bg: "bg-amber-50",
+    border: "border-amber-200",
+  },
+  {
+    key: "admin",
+    emoji: "🛡️",
+    title: "Admin",
+    title_hi: "एडमिन",
+    title_te: "అడ్మిన్",
+    desc: "Full access: analytics, manage users, camps & settings",
+    desc_hi: "पूर्ण पहुंच: विश्लेषण, उपयोगकर्ता और शिविर प्रबंधन",
+    desc_te: "పూర్తి యాక్సెస్: విశ్లేషణలు, వినియోగదారులు మరియు శిబిరాలు",
+    color: "from-purple-500 to-purple-600",
+    bg: "bg-purple-50",
+    border: "border-purple-200",
+    adminOnly: false,
+  },
+];
+
+export default function RoleSelection() {
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(u => {
+      if (u) {
+        setIsLoggedIn(true);
+        setCurrentUserRole(u.role || "villager");
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleGetStarted = async () => {
+    if (!selected) return;
+    setLoading(true);
+    localStorage.setItem("pending_role", selected);
+
+    // Check if already logged in — if so, apply role directly
+    try {
+      const user = await base44.auth.me();
+      if (user) {
+        await base44.auth.updateMe({ role: selected });
+        localStorage.removeItem("pending_role");
+        const rolePages = {
+          admin: "AdminDashboard",
+          organizer: "OrganizerDashboard",
+          volunteer: "VolunteerHome",
+          villager: "Home",
+        };
+        navigate(createPageUrl(rolePages[selected] || "Home"), { replace: true });
+        return;
+      }
+    } catch {}
+
+    // Not logged in — redirect to login
+    base44.auth.redirectToLogin(createPageUrl("ApplyRole"));
+  };
+
+  const handleSignIn = () => {
+    localStorage.removeItem("pending_role");
+    base44.auth.redirectToLogin(createPageUrl("ApplyRole"));
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      {/* Header */}
+      <div className="bg-gradient-to-br from-teal-600 to-teal-800 px-5 pt-8 pb-10 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3" />
+        <button onClick={() => isLoggedIn ? navigate(-1) : navigate(createPageUrl("Welcome"))} className="flex items-center gap-1 text-teal-200 text-sm mb-5">
+          <ChevronLeft className="w-4 h-4" /> Back
+        </button>
+        <div className="flex items-center gap-3 relative z-10">
+          <div className="w-10 h-10 rounded-xl bg-white overflow-hidden flex-shrink-0">
+            <img src={LOGO_URL} alt="Logo" className="w-full h-full object-contain p-1" />
+          </div>
+          <div>
+            <h1 className="text-xl font-black text-white">I am a...</h1>
+            <p className="text-teal-200 text-xs">Choose your role to get started</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Role Cards */}
+      <div className="px-5 -mt-4 flex-1 space-y-4 pb-8">
+        {ROLES.filter(role => !role.adminOnly || currentUserRole === "admin").map((role) => (
+          <button
+            key={role.key}
+            onClick={() => setSelected(role.key)}
+            className={`w-full text-left rounded-3xl border-2 p-5 transition-all tap-effect ${
+              selected === role.key
+                ? `${role.border} ${role.bg} shadow-lg scale-[1.02]`
+                : "border-slate-200 bg-white"
+            }`}
+          >
+            <div className="flex items-center gap-4">
+              <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${role.color} flex items-center justify-center text-3xl shadow-md flex-shrink-0`}>
+                {role.emoji}
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-black text-slate-800 text-base">{role.title}</h3>
+                  <span className="text-slate-400 text-xs">{role.title_hi} • {role.title_te}</span>
+                </div>
+                <p className="text-slate-500 text-xs mt-1 leading-relaxed">{role.desc}</p>
+              </div>
+              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                selected === role.key ? `bg-gradient-to-br ${role.color} border-transparent` : "border-slate-300"
+              }`}>
+                {selected === role.key && <span className="text-white text-xs font-bold">✓</span>}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Continue Button */}
+      <div className="px-5 pb-4 space-y-3">
+        <button
+          onClick={handleGetStarted}
+          disabled={!selected || loading}
+          className={`w-full py-4 rounded-3xl font-black text-base shadow-xl tap-effect transition-all ${
+            selected
+              ? "bg-gradient-to-r from-teal-600 to-teal-700 text-white"
+              : "bg-slate-200 text-slate-400 cursor-not-allowed"
+          }`}
+        >
+          {loading ? "Setting up..." : selected ? `Continue as ${ROLES.find(r => r.key === selected)?.title} →` : "Select your role to continue"}
+        </button>
+        {!isLoggedIn && (
+          <button
+            onClick={handleSignIn}
+            className="w-full py-3 rounded-3xl border-2 border-slate-200 text-slate-500 font-semibold text-sm tap-effect bg-white"
+          >
+            Already have an account? Sign In
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

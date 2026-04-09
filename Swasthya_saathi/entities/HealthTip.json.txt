@@ -1,0 +1,62 @@
+{
+  "name": "HealthTip",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Tip title in English"
+    },
+    "title_hi": {
+      "type": "string",
+      "description": "Title in Hindi"
+    },
+    "title_te": {
+      "type": "string",
+      "description": "Title in Telugu"
+    },
+    "content": {
+      "type": "string",
+      "description": "Tip content in English"
+    },
+    "content_hi": {
+      "type": "string",
+      "description": "Content in Hindi"
+    },
+    "content_te": {
+      "type": "string",
+      "description": "Content in Telugu"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "nutrition",
+        "hygiene",
+        "exercise",
+        "mental_health",
+        "maternal_health",
+        "child_health",
+        "disease_prevention",
+        "first_aid"
+      ],
+      "description": "Category of health tip"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Image for the tip"
+    },
+    "video_url": {
+      "type": "string",
+      "description": "YouTube video URL"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether tip is active"
+    }
+  },
+  "required": [
+    "title",
+    "content",
+    "category"
+  ]
+}

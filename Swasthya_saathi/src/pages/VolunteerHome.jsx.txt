@@ -1,0 +1,147 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { createPageUrl } from "@/utils";
+import { Link } from "react-router-dom";
+import { useApp } from "../components/AppContext";
+import { Calendar, MapPin, Clock, Bell, Heart, ChevronRight, Users } from "lucide-react";
+
+const T = {
+  en: { title: "Volunteer Hub", assignedCamps: "Assigned Camps", upcomingCamps: "Upcoming Camps", noAssigned: "No camps assigned yet", viewAll: "View All", volunteerType: "Volunteer Type", helpingHands: "Helping Hands" },
+  hi: { title: "स्वयंसेवक केंद्र", assignedCamps: "सौंपे गए शिविर", upcomingCamps: "आगामी शिविर", noAssigned: "अभी कोई शिविर नहीं सौंपा गया", viewAll: "सभी देखें", volunteerType: "स्वयंसेवक प्रकार", helpingHands: "सहायक हाथ" },
+  te: { title: "స్వచ్ఛంద సేవ కేంద్రం", assignedCamps: "కేటాయించిన శిబిరాలు", upcomingCamps: "రాబోయే శిబిరాలు", noAssigned: "ఇంకా శిబిరాలు కేటాయించబడలేదు", viewAll: "అన్నీ చూడండి", volunteerType: "స్వచ్ఛంద రకం", helpingHands: "సహాయకరమైన చేతులు" },
+};
+
+const VOLUNTEER_TYPE_LABELS = {
+  asha_worker: { label: "ASHA Worker", emoji: "👩‍⚕️", color: "bg-rose-100 text-rose-700" },
+  sachivalayam_member: { label: "Sachivalayam Member", emoji: "🏛️", color: "bg-blue-100 text-blue-700" },
+  anganwadi_worker: { label: "Anganwadi Worker", emoji: "👶", color: "bg-amber-100 text-amber-700" },
+  other: { label: "Volunteer", emoji: "🤝", color: "bg-teal-100 text-teal-700" },
+};
+
+export default function VolunteerHome() {
+  const { language, user, unreadCount } = useApp() || {};
+  const L = T[language] || T.en;
+  const [assignedCamps, setAssignedCamps] = useState([]);
+  const [allCamps, setAllCamps] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => { loadData(); }, [user]);
+
+  const loadData = async () => {
+    const [all] = await Promise.all([
+      base44.entities.HealthCamp.filter({ status: "upcoming" }, "-date", 10),
+    ]);
+    const assigned = user?.id
+      ? all.filter(c => c.assigned_volunteers?.includes(user.id))
+      : [];
+    setAssignedCamps(assigned);
+    setAllCamps(all.filter(c => !c.assigned_volunteers?.includes(user?.id)));
+    setLoading(false);
+  };
+
+  const vType = VOLUNTEER_TYPE_LABELS[user?.volunteer_type] || VOLUNTEER_TYPE_LABELS.other;
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="bg-gradient-to-br from-amber-500 to-amber-700 px-5 pt-6 pb-20">
+        <div className="flex items-center justify-between mb-2">
+          <div>
+            <p className="text-amber-200 text-sm">{L.helpingHands}</p>
+            <h1 className="text-2xl font-bold text-white">{user?.full_name?.split(" ")[0]}</h1>
+          </div>
+          <Link to={createPageUrl("Notifications")} className="relative w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+            <Bell className="w-5 h-5 text-white" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 bg-red-400 rounded-full border-2 border-amber-700 flex items-center justify-center text-[9px] font-bold text-white px-0.5">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
+        </div>
+        <div className="mt-3">
+          <span className={`text-xs font-bold px-3 py-1.5 rounded-full ${vType.color}`}>
+            {vType.emoji} {vType.label}
+          </span>
+        </div>
+      </div>
+
+      <div className="px-5 -mt-12 space-y-5 pb-6">
+        {/* Stats */}
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { label: "Assigned", value: assignedCamps.length, icon: Calendar, color: "from-amber-500 to-amber-600" },
+            { label: "Available", value: allCamps.length, icon: Users, color: "from-teal-500 to-teal-600" },
+            { label: "Completed", value: 0, icon: Heart, color: "from-rose-500 to-rose-600" },
+          ].map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <div key={i} className={`bg-gradient-to-br ${s.color} rounded-3xl p-4 text-white`}>
+                <Icon className="w-4 h-4 mb-2 opacity-80" />
+                <p className="text-2xl font-black">{s.value}</p>
+                <p className="text-[10px] opacity-80">{s.label}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Assigned Camps */}
+        <div>
+          <p className="text-sm font-bold text-slate-700 mb-3">{L.assignedCamps}</p>
+          {loading ? (
+            Array(2).fill(0).map((_, i) => <div key={i} className="skeleton h-24 rounded-3xl mb-3" />)
+          ) : assignedCamps.length === 0 ? (
+            <div className="bg-white rounded-3xl p-6 text-center shadow-sm border border-slate-100">
+              <p className="text-2xl mb-2">🤝</p>
+              <p className="text-sm text-slate-500">{L.noAssigned}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {assignedCamps.map(camp => (
+                <div key={camp.id} className="bg-white rounded-3xl p-4 shadow-sm border border-amber-100">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-100 flex items-center justify-center flex-shrink-0">
+                      <Calendar className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-bold text-sm text-slate-800">{camp.title}</p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3" />{camp.village}, {camp.district}
+                      </p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3" />{camp.date} {camp.start_time && `• ${camp.start_time}`}
+                      </p>
+                    </div>
+                    <span className="bg-amber-100 text-amber-700 text-[10px] font-bold px-2 py-1 rounded-full">
+                      ASSIGNED
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Upcoming available camps */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-bold text-slate-700">{L.upcomingCamps}</p>
+            <Link to={createPageUrl("Camps")} className="text-xs text-teal-600 font-semibold flex items-center gap-0.5">
+              {L.viewAll} <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <div className="space-y-3">
+            {allCamps.slice(0, 3).map(camp => (
+              <Link key={camp.id} to={createPageUrl("CampDetail") + `?id=${camp.id}`} className="block bg-white rounded-3xl p-4 shadow-sm border border-slate-100 card-hover">
+                <p className="font-bold text-sm text-slate-800 mb-1">{camp.title}</p>
+                <div className="flex items-center gap-3 text-xs text-slate-400">
+                  <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-teal-500" />{camp.village}</span>
+                  <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-teal-500" />{camp.date}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

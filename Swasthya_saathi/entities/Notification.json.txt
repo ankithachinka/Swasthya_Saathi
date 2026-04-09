@@ -1,0 +1,60 @@
+{
+  "name": "Notification",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Target user ID"
+    },
+    "title": {
+      "type": "string",
+      "description": "Notification title"
+    },
+    "title_hi": {
+      "type": "string",
+      "description": "Title in Hindi"
+    },
+    "title_te": {
+      "type": "string",
+      "description": "Title in Telugu"
+    },
+    "message": {
+      "type": "string",
+      "description": "Notification message"
+    },
+    "message_hi": {
+      "type": "string",
+      "description": "Message in Hindi"
+    },
+    "message_te": {
+      "type": "string",
+      "description": "Message in Telugu"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "camp_reminder",
+        "new_camp",
+        "camp_update",
+        "approval",
+        "general"
+      ],
+      "description": "Notification type"
+    },
+    "camp_id": {
+      "type": "string",
+      "description": "Related camp ID if applicable"
+    },
+    "is_read": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether notification is read"
+    }
+  },
+  "required": [
+    "user_id",
+    "title",
+    "message",
+    "type"
+  ]
+}

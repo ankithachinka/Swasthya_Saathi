@@ -1,0 +1,81 @@
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Phone, AlertCircle } from 'lucide-react';
+import { useLanguage } from './LanguageContext';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+const emergencyNumbers = [
+  { name: "Ambulance", nameHi: "एम्बुलेंस", nameTe: "అంబులెన్స్", number: "108" },
+  { name: "Emergency", nameHi: "आपातकालीन", nameTe: "అత్యవసరం", number: "112" },
+  { name: "Health Helpline", nameHi: "स्वास्थ्य हेल्पलाइन", nameTe: "ఆరోగ్య హెల్ప్‌లైన్", number: "104" }
+];
+
+export default function EmergencyButton({ size = "default" }) {
+  const { t, language } = useLanguage();
+
+  const getName = (item) => {
+    if (language === 'hi') return item.nameHi;
+    if (language === 'te') return item.nameTe;
+    return item.name;
+  };
+
+  const handleCall = (number) => {
+    window.location.href = `tel:${number}`;
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button 
+          variant="destructive" 
+          size={size}
+          className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg animate-pulse hover:animate-none"
+        >
+          <Phone className="h-4 w-4" />
+          {t('emergencyCall')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-w-sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2 text-red-600">
+            <AlertCircle className="h-5 w-5" />
+            {t('emergencyCall')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {language === 'hi' 
+              ? 'कॉल करने के लिए नंबर चुनें:' 
+              : language === 'te'
+              ? 'కాల్ చేయడానికి నంబర్ ఎంచుకోండి:'
+              : 'Select a number to call:'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="grid gap-3 py-4">
+          {emergencyNumbers.map((item) => (
+            <Button
+              key={item.number}
+              variant="outline"
+              className="justify-between h-14 text-lg border-red-200 hover:bg-red-50 hover:border-red-300"
+              onClick={() => handleCall(item.number)}
+            >
+              <span className="font-medium">{getName(item)}</span>
+              <span className="text-red-600 font-bold">{item.number}</span>
+            </Button>
+          ))}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

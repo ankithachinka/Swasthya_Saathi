@@ -1,0 +1,132 @@
+import { base44 } from "@/api/base44Client";
+
+/**
+ * Creates a notification for a user.
+ */
+async function createNotification({ user_id, title, title_hi, title_te, message, message_hi, message_te, type, camp_id }) {
+  await base44.entities.Notification.create({
+    user_id,
+    title,
+    title_hi: title_hi || title,
+    title_te: title_te || title,
+    message,
+    message_hi: message_hi || message,
+    message_te: message_te || message,
+    type,
+    camp_id: camp_id || null,
+    is_read: false,
+  });
+}
+
+/**
+ * Notify a villager about a new health camp in their area.
+ */
+export async function notifyVillagersAboutNewCamp(camp, allUsers) {
+  const villagers = allUsers.filter(u => u.role === "villager" || u.role === "user" || !u.role);
+  await Promise.all(villagers.map(u =>
+    createNotification({
+      user_id: u.id,
+      title: `New Camp: ${camp.title}`,
+      title_hi: `नया शिविर: ${camp.title_hi || camp.title}`,
+      title_te: `కొత్త శిబిరం: ${camp.title_te || camp.title}`,
+      message: `A health camp is scheduled at ${camp.village}, ${camp.district || ""} on ${camp.date}.`,
+      message_hi: `${camp.village}, ${camp.district || ""} में ${camp.date} को एक स्वास्थ्य शिविर आयोजित किया जाएगा।`,
+      message_te: `${camp.village}, ${camp.district || ""} వద్ద ${camp.date} న ఆరోగ్య శిబిరం నిర్వహించబడుతుంది.`,
+      type: "new_camp",
+      camp_id: camp.id,
+    })
+  ));
+}
+
+/**
+ * Notify volunteers about a new camp opportunity.
+ */
+export async function notifyVolunteersAboutNewCamp(camp, allUsers) {
+  const volunteers = allUsers.filter(u => u.role === "volunteer");
+  await Promise.all(volunteers.map(u =>
+    createNotification({
+      user_id: u.id,
+      title: `New Opportunity: ${camp.title}`,
+      title_hi: `नया अवसर: ${camp.title_hi || camp.title}`,
+      title_te: `కొత్త అవకాశం: ${camp.title_te || camp.title}`,
+      message: `A new health camp at ${camp.village} on ${camp.date} needs volunteers. Check it out!`,
+      message_hi: `${camp.village} में ${camp.date} को एक नया शिविर स्वयंसेवकों की तलाश में है।`,
+      message_te: `${camp.village} వద్ద ${camp.date} న కొత్త శిబిరానికి స్వచ్ఛంద సేవకులు అవసరం.`,
+      type: "new_camp",
+      camp_id: camp.id,
+    })
+  ));
+}
+
+/**
+ * Notify a volunteer about camp assignment.
+ */
+export async function notifyVolunteerAssigned(volunteerId, camp) {
+  await createNotification({
+    user_id: volunteerId,
+    title: `You're assigned to: ${camp.title}`,
+    title_hi: `आपको सौंपा गया: ${camp.title_hi || camp.title}`,
+    title_te: `మీకు కేటాయించారు: ${camp.title_te || camp.title}`,
+    message: `You have been assigned to the health camp at ${camp.village} on ${camp.date}.`,
+    message_hi: `आपको ${camp.village} में ${camp.date} को शिविर में सेवा करने के लिए सौंपा गया है।`,
+    message_te: `${camp.village} వద్ద ${camp.date} న శిబిరానికి మీరు కేటాయించబడ్డారు.`,
+    type: "approval",
+    camp_id: camp.id,
+  });
+}
+
+/**
+ * Notify the organizer about a new registration to their camp.
+ */
+export async function notifyOrganizerNewRegistration(camp, registrantName) {
+  await createNotification({
+    user_id: camp.organizer_id,
+    title: `New Registration: ${camp.title}`,
+    title_hi: `नया पंजीकरण: ${camp.title_hi || camp.title}`,
+    title_te: `కొత్త నమోదు: ${camp.title_te || camp.title}`,
+    message: `${registrantName || "A participant"} has registered for your camp at ${camp.village} on ${camp.date}.`,
+    message_hi: `${registrantName || "एक प्रतिभागी"} ने ${camp.village} में ${camp.date} को आपके शिविर में पंजीकरण किया।`,
+    message_te: `${registrantName || "ఒక పాల్గొనేవారు"} ${camp.village} వద్ద ${camp.date} న మీ శిబిరానికి నమోదు చేసుకున్నారు.`,
+    type: "camp_reminder",
+    camp_id: camp.id,
+  });
+}
+
+/**
+ * Notify the organizer about a camp update.
+ */
+export async function notifyOrganizerCampUpdate(camp, message) {
+  await createNotification({
+    user_id: camp.organizer_id,
+    title: `Camp Update: ${camp.title}`,
+    title_hi: `शिविर अपडेट: ${camp.title_hi || camp.title}`,
+    title_te: `శిబిరం అప్డేట్: ${camp.title_te || camp.title}`,
+    message,
+    type: "camp_update",
+    camp_id: camp.id,
+  });
+}
+
+/**
+ * Send registration confirmation email to the registrant.
+ */
+export async function sendRegistrationConfirmationEmail(registrantEmail, registrantName, camp) {
+  if (!registrantEmail) return;
+  await base44.integrations.Core.SendEmail({
+    to: registrantEmail,
+    subject: `✅ Registration Confirmed: ${camp.title}`,
+    body: `Dear ${registrantName || "Participant"},\n\nYour registration for the health camp has been confirmed!\n\n📋 Camp: ${camp.title}\n📍 Location: ${camp.village}${camp.district ? ", " + camp.district : ""}${camp.state ? ", " + camp.state : ""}\n📅 Date: ${camp.date}${camp.start_time ? "\n⏰ Time: " + camp.start_time + (camp.end_time ? " - " + camp.end_time : "") : ""}${camp.checkup_types?.length ? "\n🩺 Services: " + camp.checkup_types.join(", ") : ""}\n\nPlease arrive on time. This is a free health checkup camp.\n\nStay Healthy,\nSwasthya Saathi Team`,
+  });
+}
+
+/**
+ * Send new registration alert email to the organizer.
+ */
+export async function sendOrganizerRegistrationEmail(organizerEmail, organizerName, camp, registrantName) {
+  if (!organizerEmail) return;
+  await base44.integrations.Core.SendEmail({
+    to: organizerEmail,
+    subject: `🔔 New Registration: ${camp.title}`,
+    body: `Dear ${organizerName || "Organizer"},\n\n${registrantName || "A participant"} has registered for your health camp.\n\n📋 Camp: ${camp.title}\n📍 Location: ${camp.village}${camp.district ? ", " + camp.district : ""}\n📅 Date: ${camp.date}\n👤 Registrant: ${registrantName || "Anonymous"}\n\nLog in to Swasthya Saathi to view full registration details.\n\nSwasthya Saathi Team`,
+  });
+}

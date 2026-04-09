@@ -1,0 +1,156 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { createPageUrl } from "@/utils";
+import { Link } from "react-router-dom";
+import { useApp } from "../components/AppContext";
+import { Calendar, MapPin, Clock, Users, Plus, Edit, Trash2, Eye, Filter, ChevronRight } from "lucide-react";
+
+const T = {
+  en: { title: "Manage Camps", addNew: "New Camp", responses: "Responses", edit: "Edit", delete: "Delete", confirmDelete: "Delete this camp?", view: "View", noCamps: "No camps yet", all: "All", upcoming: "Upcoming", completed: "Completed" },
+  hi: { title: "शिविर प्रबंधन", addNew: "नया शिविर", responses: "प्रतिक्रियाएं", edit: "संपादन", delete: "हटाएं", confirmDelete: "क्या आप इस शिविर को हटाना चाहते हैं?", view: "देखें", noCamps: "अभी तक कोई शिविर नहीं", all: "सभी", upcoming: "आगामी", completed: "पूर्ण" },
+  te: { title: "శిబిరాలు నిర్వహించు", addNew: "కొత్త శిబిరం", responses: "స్పందనలు", edit: "సవరించు", delete: "తొలగించు", confirmDelete: "ఈ శిబిరాన్ని తొలగించాలా?", view: "చూడు", noCamps: "ఇంకా శిబిరాలు లేవు", all: "అన్నీ", upcoming: "రాబోయేవి", completed: "పూర్తయినవి" },
+};
+
+const STATUS_CONFIG = {
+  upcoming: { color: "bg-teal-100 text-teal-700", dot: "bg-teal-500" },
+  ongoing: { color: "bg-blue-100 text-blue-700", dot: "bg-blue-500" },
+  completed: { color: "bg-slate-100 text-slate-500", dot: "bg-slate-400" },
+  cancelled: { color: "bg-red-100 text-red-700", dot: "bg-red-400" },
+};
+
+export default function ManageCamps() {
+  const { language, user, role } = useApp() || {};
+  const L = T[language] || T.en;
+  const [camps, setCamps] = useState([]);
+  const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [campRegs, setCampRegs] = useState({});
+
+  useEffect(() => { loadCamps(); }, [user, role]);
+
+  const loadCamps = async () => {
+    const query = role === "admin" ? {} : { organizer_id: user?.id };
+    const data = await base44.entities.HealthCamp.list("-date", 50);
+    const filtered = role === "admin" ? data : data.filter(c => c.organizer_id === user?.id);
+    setCamps(filtered);
+
+    const regCounts = {};
+    await Promise.all(filtered.map(async c => {
+      const regs = await base44.entities.CampRegistration.filter({ camp_id: c.id });
+      regCounts[c.id] = regs.length;
+    }));
+    setCampRegs(regCounts);
+    setLoading(false);
+  };
+
+  const handleDelete = async (campId) => {
+    if (!confirm(L.confirmDelete)) return;
+    await base44.entities.HealthCamp.delete(campId);
+    setCamps(prev => prev.filter(c => c.id !== campId));
+  };
+
+  const handleStatusChange = async (campId, status) => {
+    await base44.entities.HealthCamp.update(campId, { status });
+    setCamps(prev => prev.map(c => c.id === campId ? { ...c, status } : c));
+  };
+
+  const filtered = filter === "all" ? camps : camps.filter(c => c.status === filter);
+  const isOrganizer = role === "organizer";
+  const isAdmin = role === "admin";
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="bg-gradient-to-br from-teal-600 to-teal-800 px-5 pt-6 pb-8">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-2xl font-bold text-white">{L.title}</h1>
+          {isOrganizer && (
+            <Link to={createPageUrl("CreateCamp")} className="flex items-center gap-1.5 bg-white/20 text-white px-3 py-2 rounded-2xl text-xs font-bold tap-effect">
+              <Plus className="w-4 h-4" /> {L.addNew}
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <div className="px-5 pt-4">
+        <div className="flex gap-2 overflow-x-auto pb-3 mb-2">
+          {["all", "upcoming", "ongoing", "completed"].map(f => (
+            <button key={f} onClick={() => setFilter(f)}
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all tap-effect ${
+                filter === f ? "bg-teal-600 text-white" : "bg-white text-slate-600 border border-slate-200"
+              }`}
+            >
+              {L[f] || f}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-4 pb-6">
+          {loading ? Array(4).fill(0).map((_, i) => <div key={i} className="skeleton h-36 rounded-3xl" />) :
+            filtered.length === 0 ? (
+              <div className="text-center py-16">
+                <Calendar className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+                <p className="text-slate-400 text-sm">{L.noCamps}</p>
+                {isOrganizer && (
+                  <Link to={createPageUrl("CreateCamp")} className="mt-3 inline-flex items-center gap-1 bg-teal-600 text-white px-4 py-2 rounded-full text-sm font-semibold">
+                    <Plus className="w-4 h-4" /> Create one
+                  </Link>
+                )}
+              </div>
+            ) :
+            filtered.map(camp => {
+              const statusCfg = STATUS_CONFIG[camp.status] || STATUS_CONFIG.upcoming;
+              const regCount = campRegs[camp.id] || 0;
+              return (
+                <div key={camp.id} className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm text-slate-800 leading-tight">{camp.title}</p>
+                      {isAdmin && <p className="text-xs text-slate-400 mt-0.5">by {camp.organizer_name}</p>}
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                      <div className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+                      <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${statusCfg.color}`}>
+                        {camp.status}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 mb-3">
+                    <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-teal-500" />{camp.village}, {camp.district}</span>
+                    <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-teal-500" />{camp.date}{camp.start_time ? ` • ${camp.start_time}` : ""}</span>
+                    <span className="flex items-center gap-1"><Users className="w-3 h-3 text-teal-500" />{regCount} registered</span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 mb-3">
+                    {camp.checkup_types?.slice(0, 3).map((t, i) => (
+                      <span key={i} className="text-[10px] bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">{t}</span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Link to={createPageUrl("CampDetail") + `?id=${camp.id}`} className="flex-1 flex items-center justify-center gap-1 py-2.5 rounded-2xl bg-teal-50 text-teal-700 text-xs font-semibold tap-effect">
+                      <Eye className="w-3.5 h-3.5" /> {L.view} ({regCount})
+                    </Link>
+                    {(isOrganizer || isAdmin) && camp.status === "upcoming" && (
+                      <button
+                        onClick={() => handleStatusChange(camp.id, "completed")}
+                        className="px-3 py-2.5 rounded-2xl bg-blue-50 text-blue-700 text-xs font-semibold tap-effect"
+                      >
+                        Mark Done
+                      </button>
+                    )}
+                    {(isOrganizer || isAdmin) && (
+                      <button onClick={() => handleDelete(camp.id)} className="w-9 h-9 rounded-2xl bg-red-50 flex items-center justify-center tap-effect">
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          }
+        </div>
+      </div>
+    </div>
+  );
+}

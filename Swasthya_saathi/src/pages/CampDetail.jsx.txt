@@ -1,0 +1,239 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useApp } from "../components/AppContext";
+import { MapPin, Clock, Users, Calendar, Building, CheckCircle, Phone, ChevronLeft, Heart, Share2 } from "lucide-react";
+import { notifyOrganizerNewRegistration, sendRegistrationConfirmationEmail, sendOrganizerRegistrationEmail } from "../components/shared/NotificationService";
+import CampRegistrationForm from "../components/camps/CampRegistrationForm";
+
+const T = {
+  en: { loading: "Loading...", register: "Register Now", registered: "You're Registered", unregister: "Cancel Registration", participants: "Registered Participants", campDetails: "Camp Details", organizer: "Organizer", checkups: "Checkup Types", location: "Location", schedule: "Schedule", notFound: "Camp not found" },
+  hi: { loading: "लोड हो रहा है...", register: "अभी पंजीकरण करें", registered: "आप पंजीकृत हैं", unregister: "पंजीकरण रद्द करें", participants: "पंजीकृत प्रतिभागी", campDetails: "शिविर विवरण", organizer: "आयोजक", checkups: "जांच प्रकार", location: "स्थान", schedule: "समय सारिणी", notFound: "शिविर नहीं मिला" },
+  te: { loading: "లోడ్ అవుతోంది...", register: "ఇప్పుడు నమోదు చేసుకోండి", registered: "మీరు నమోదు అయ్యారు", unregister: "నమోదు రద్దు చేయి", participants: "నమోదు పాల్గొనేవారు", campDetails: "శిబిర వివరాలు", organizer: "నిర్వాహకుడు", checkups: "తనిఖీ రకాలు", location: "స్థానం", schedule: "సమయ పట్టిక", notFound: "శిబిరం కనుగొనబడలేదు" },
+};
+
+export default function CampDetail() {
+  const { language, user } = useApp() || {};
+  const L = T[language] || T.en;
+  const params = new URLSearchParams(window.location.search);
+  const campId = params.get("id");
+
+  const [camp, setCamp] = useState(null);
+  const [registration, setRegistration] = useState(null);
+  const [participants, setParticipants] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [registering, setRegistering] = useState(false);
+  const [showRegForm, setShowRegForm] = useState(false);
+
+  useEffect(() => { if (campId) loadData(); }, [campId, user]);
+
+  const loadData = async () => {
+    const [campData, regData, partData] = await Promise.all([
+      base44.entities.HealthCamp.filter({ id: campId }),
+      user ? base44.entities.CampRegistration.filter({ camp_id: campId, user_id: user.id }) : Promise.resolve([]),
+      base44.entities.CampRegistration.filter({ camp_id: campId }),
+    ]);
+    setCamp(campData[0] || null);
+    setRegistration(regData[0] || null);
+    setParticipants(partData);
+    setLoading(false);
+  };
+
+  const handleRegisterSubmit = async (formData) => {
+    setRegistering(true);
+    const reg = await base44.entities.CampRegistration.create({
+      ...formData,
+      status: "registered",
+    });
+    setRegistration(reg);
+    setParticipants(prev => [...prev, reg]);
+    setShowRegForm(false);
+    if (camp) {
+      const registrantName = formData.user_name || user?.full_name;
+      // In-app notifications
+      notifyOrganizerNewRegistration(camp, registrantName);
+      // Emails
+      sendRegistrationConfirmationEmail(user?.email, registrantName, camp);
+      // Get organizer email
+      base44.entities.User.filter({ id: camp.organizer_id }).then(([organizer]) => {
+        if (organizer?.email) sendOrganizerRegistrationEmail(organizer.email, organizer.full_name, camp, registrantName);
+      });
+    }
+    setRegistering(false);
+  };
+
+  const handleUnregister = async () => {
+    if (!registration) return;
+    await base44.entities.CampRegistration.delete(registration.id);
+    setRegistration(null);
+    setParticipants(prev => prev.filter(p => p.id !== registration.id));
+  };
+
+  if (loading) return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+
+  if (!camp) return (
+    <div className="flex items-center justify-center min-h-screen text-slate-400">
+      <div className="text-center">
+        <Calendar className="w-12 h-12 mx-auto mb-3 opacity-40" />
+        <p className="text-sm">{L.notFound}</p>
+      </div>
+    </div>
+  );
+
+  const CHECKUP_ICONS = { "Eye Checkup": "👁️", "Dental": "🦷", "General Health": "🩺", "Blood Test": "🩸", "BP Check": "❤️", "Vaccination": "💉" };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      {/* Hero */}
+      <div className="bg-gradient-to-br from-teal-600 to-teal-900 px-5 pt-6 pb-24 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute top-0 right-0 w-64 h-64 rounded-full bg-white translate-x-1/2 -translate-y-1/2" />
+        </div>
+        <div className="flex items-center gap-3 mb-4 relative z-10">
+          <button onClick={() => window.history.back()} className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+            <ChevronLeft className="w-4 h-4 text-white" />
+          </button>
+          <p className="text-teal-200 text-sm">{L.campDetails}</p>
+        </div>
+        <div className="relative z-10">
+          <span className={`text-xs font-bold px-3 py-1 rounded-full mb-3 inline-block ${
+            camp.status === "upcoming" ? "bg-green-400/20 text-green-300" : "bg-slate-400/20 text-slate-300"
+          }`}>
+            {camp.status?.toUpperCase()}
+          </span>
+          <h1 className="text-2xl font-black text-white mb-1 leading-tight">
+            {camp[`title_${language}`] || camp.title}
+          </h1>
+          <p className="text-teal-200 text-sm">{camp.organization_name}</p>
+        </div>
+      </div>
+
+      <div className="px-5 -mt-14 space-y-4 pb-24">
+        {/* Quick Info */}
+        <div className="bg-white rounded-3xl p-5 shadow-md border border-slate-100">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+                <Calendar className="w-5 h-5 text-teal-600" />
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase font-bold">{L.schedule}</p>
+                <p className="text-xs font-bold text-slate-800">{camp.date}</p>
+                {camp.start_time && <p className="text-xs text-slate-500">{camp.start_time} - {camp.end_time}</p>}
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                <Users className="w-5 h-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase font-bold">{L.participants}</p>
+                <p className="text-xs font-bold text-slate-800">{participants.length} / {camp.max_participants || "∞"}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 col-span-2">
+              <div className="w-10 h-10 rounded-2xl bg-rose-50 flex items-center justify-center flex-shrink-0">
+                <MapPin className="w-5 h-5 text-rose-600" />
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase font-bold">{L.location}</p>
+                <p className="text-xs font-bold text-slate-800">{camp.village}, {camp.district}, {camp.state}</p>
+                {camp.address && <p className="text-xs text-slate-500">{camp.address}</p>}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Checkup Types */}
+        {camp.checkup_types?.length > 0 && (
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+            <p className="text-sm font-bold text-slate-700 mb-3">{L.checkups}</p>
+            <div className="flex flex-wrap gap-2">
+              {camp.checkup_types.map((t, i) => (
+                <span key={i} className="flex items-center gap-1.5 bg-teal-50 text-teal-700 rounded-full px-3 py-1.5 text-xs font-semibold">
+                  <span>{CHECKUP_ICONS[t] || "🩺"}</span> {t}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Description */}
+        {camp.description && (
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+            <p className="text-sm font-bold text-slate-700 mb-2">About this Camp</p>
+            <p className="text-sm text-slate-500 leading-relaxed">
+              {camp[`description_${language}`] || camp.description}
+            </p>
+          </div>
+        )}
+
+        {/* Organizer */}
+        <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+          <p className="text-sm font-bold text-slate-700 mb-3">{L.organizer}</p>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-teal-100 flex items-center justify-center text-xl">🏥</div>
+            <div>
+              <p className="font-bold text-sm text-slate-800">{camp.organizer_name}</p>
+              <p className="text-xs text-slate-400">{camp.organization_name} • {camp.organization_type}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Participants preview */}
+        {participants.length > 0 && (
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+            <p className="text-sm font-bold text-slate-700 mb-3">{L.participants} ({participants.length})</p>
+            <div className="space-y-2">
+              {participants.slice(0, 5).map(p => (
+                <div key={p.id} className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">
+                    {(p.user_name || "U")[0]}
+                  </div>
+                  <p className="text-xs text-slate-600">{p.user_name || "Anonymous"}</p>
+                  {p.user_village && <span className="text-[10px] text-slate-400">• {p.user_village}</span>}
+                </div>
+              ))}
+              {participants.length > 5 && (
+                <p className="text-xs text-slate-400 text-center mt-2">+{participants.length - 5} more</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Action */}
+      {camp.status === "upcoming" && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-full max-w-[430px] px-5">
+          <button
+            onClick={registration ? handleUnregister : () => setShowRegForm(true)}
+            disabled={registering}
+            className={`w-full py-4 rounded-2xl font-bold text-sm shadow-xl tap-effect transition-all ${
+              registration
+                ? "bg-teal-50 text-teal-700 border-2 border-teal-200"
+                : "bg-gradient-to-r from-teal-600 to-teal-700 text-white shadow-teal-300"
+            }`}
+          >
+            {registering ? "Processing..." : registration ? (
+              <span className="flex items-center justify-center gap-2">
+                <CheckCircle className="w-4 h-4" /> {L.registered}
+              </span>
+            ) : L.register}
+          </button>
+        </div>
+      )}
+
+      <CampRegistrationForm
+        open={showRegForm}
+        onOpenChange={setShowRegForm}
+        camp={camp}
+        user={user}
+        onSubmit={handleRegisterSubmit}
+        isSubmitting={registering}
+      />
+    </div>
+  );
+}

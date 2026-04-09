@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Play, Youtube } from 'lucide-react';
+import { useLanguage } from '../shared/LanguageContext';
+import { motion } from 'framer-motion';
+
+const defaultVideos = [
+  {
+    id: 1,
+    title: "Hand Washing Techniques",
+    title_hi: "हाथ धोने की तकनीक",
+    title_te: "చేతులు కడగడం టెక్నిక్స్",
+    thumbnail: "https://images.unsplash.com/photo-1584265549884-cb8ea55a8fc1?w=400",
+    videoId: "3PmVJQUCm4E"
+  },
+  {
+    id: 2,
+    title: "Nutrition for Children",
+    title_hi: "बच्चों के लिए पोषण",
+    title_te: "పిల్లలకు పోషకాహారం",
+    thumbnail: "https://images.unsplash.com/photo-1490818387583-1baba5e638af?w=400",
+    videoId: "0eiyrcqpdUM"
+  },
+  {
+    id: 3,
+    title: "Yoga for Health",
+    title_hi: "स्वास्थ्य के लिए योग",
+    title_te: "ఆరోగ్యం కోసం యోగా",
+    thumbnail: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400",
+    videoId: "v7AYKMP6rOE"
+  }
+];
+
+export default function VideoSection({ videos = defaultVideos }) {
+  const { t, getLocalizedField } = useLanguage();
+  const [selectedVideo, setSelectedVideo] = useState(null);
+
+  return (
+    <>
+      <Card className="border-0 shadow-lg">
+        <CardHeader className="bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-t-lg">
+          <CardTitle className="flex items-center gap-2">
+            <Youtube className="h-5 w-5" />
+            {t('videos')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {videos.map((video, idx) => (
+              <motion.div
+                key={video.id || idx}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                className="cursor-pointer"
+                onClick={() => setSelectedVideo(video)}
+              >
+                <div className="relative rounded-lg overflow-hidden shadow-md group">
+                  <img 
+                    src={video.thumbnail} 
+                    alt={getLocalizedField(video, 'title') || video.title}
+                    className="w-full h-32 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/50 transition-colors">
+                    <div className="w-12 h-12 rounded-full bg-red-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Play className="h-6 w-6 text-white fill-white" />
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2 font-medium text-sm text-gray-800 line-clamp-2">
+                  {getLocalizedField(video, 'title') || video.title}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!selectedVideo} onOpenChange={() => setSelectedVideo(null)}>
+        <DialogContent className="sm:max-w-2xl p-0 overflow-hidden">
+          <DialogHeader className="p-4 pb-0">
+            <DialogTitle>
+              {selectedVideo && (getLocalizedField(selectedVideo, 'title') || selectedVideo.title)}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="aspect-video bg-black">
+            {selectedVideo && (
+              <iframe
+                width="100%"
+                height="100%"
+                src={`https://www.youtube.com/embed/${selectedVideo.videoId}?autoplay=1`}
+                title={selectedVideo.title}
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

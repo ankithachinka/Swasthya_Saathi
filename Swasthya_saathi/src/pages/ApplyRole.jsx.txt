@@ -1,0 +1,48 @@
+import React, { useEffect } from "react";
+import { createPageUrl } from "@/utils";
+import { useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Heart } from "lucide-react";
+
+// This page runs after login to apply the pending role
+export default function ApplyRole() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    applyRole();
+  }, []);
+
+  const applyRole = async () => {
+    const pendingRole = localStorage.getItem("pending_role");
+
+    // Fetch current user first
+    const user = await base44.auth.me();
+
+    // Only apply pending role if user doesn't already have a non-villager role
+    // (i.e., they are newly registering)
+    if (pendingRole && (!user?.role || user.role === "villager")) {
+      await base44.auth.updateMe({ role: pendingRole });
+    }
+    localStorage.removeItem("pending_role");
+    // Re-fetch user to get the updated role
+    const updatedUser = await base44.auth.me();
+    const role = updatedUser?.role || "villager";
+    const rolePages = {
+      admin: "AdminDashboard",
+      organizer: "OrganizerDashboard",
+      volunteer: "VolunteerHome",
+      villager: "Home",
+    };
+    navigate(createPageUrl(rolePages[role] || "Home"), { replace: true });
+  
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-teal-700 to-teal-900">
+      <div className="w-16 h-16 rounded-3xl bg-white/20 flex items-center justify-center mb-4 animate-pulse">
+        <Heart className="w-8 h-8 text-white" />
+      </div>
+      <p className="text-white font-semibold text-sm">Setting up your profile...</p>
+    </div>
+  );
+}

@@ -1,0 +1,146 @@
+import React from 'react';
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Calendar, Clock, MapPin, Users, Building2 } from 'lucide-react';
+import { format } from 'date-fns';
+import { useLanguage } from '../shared/LanguageContext';
+import { motion } from 'framer-motion';
+
+const statusColors = {
+  upcoming: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  ongoing: 'bg-blue-100 text-blue-800 border-blue-200',
+  completed: 'bg-gray-100 text-gray-800 border-gray-200',
+  cancelled: 'bg-red-100 text-red-800 border-red-200'
+};
+
+const orgTypeColors = {
+  hospital: 'bg-blue-50 text-blue-700',
+  ngo: 'bg-purple-50 text-purple-700',
+  government: 'bg-amber-50 text-amber-700',
+  private: 'bg-slate-50 text-slate-700',
+  other: 'bg-gray-50 text-gray-700'
+};
+
+export default function CampCard({ 
+  camp, 
+  onRegister, 
+  onView, 
+  isRegistered = false,
+  showOrganizerActions = false,
+  registrationCount = 0 
+}) {
+  const { t, getLocalizedField, language } = useLanguage();
+
+  const title = getLocalizedField(camp, 'title') || camp.title;
+  const description = getLocalizedField(camp, 'description') || camp.description;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.2 }}
+    >
+      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-white">
+        {camp.image_url && (
+          <div className="h-40 overflow-hidden">
+            <img 
+              src={camp.image_url} 
+              alt={title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+        <CardHeader className="pb-2">
+          <div className="flex justify-between items-start gap-2">
+            <h3 className="font-bold text-lg text-gray-900 line-clamp-2">{title}</h3>
+            <Badge className={`${statusColors[camp.status]} border shrink-0`}>
+              {t(camp.status)}
+            </Badge>
+          </div>
+          {camp.organization_name && (
+            <div className="flex items-center gap-2 mt-1">
+              <Building2 className="h-3.5 w-3.5 text-gray-400" />
+              <span className="text-sm text-gray-600">{camp.organization_name}</span>
+              {camp.organization_type && (
+                <Badge variant="secondary" className={`text-xs ${orgTypeColors[camp.organization_type]}`}>
+                  {t(camp.organization_type)}
+                </Badge>
+              )}
+            </div>
+          )}
+        </CardHeader>
+        <CardContent className="pb-3">
+          {description && (
+            <p className="text-sm text-gray-600 mb-3 line-clamp-2">{description}</p>
+          )}
+          
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm text-gray-700">
+              <Calendar className="h-4 w-4 text-emerald-600" />
+              <span>{camp.date ? format(new Date(camp.date), 'PPP') : '-'}</span>
+            </div>
+            
+            {(camp.start_time || camp.end_time) && (
+              <div className="flex items-center gap-2 text-sm text-gray-700">
+                <Clock className="h-4 w-4 text-emerald-600" />
+                <span>{camp.start_time} - {camp.end_time}</span>
+              </div>
+            )}
+            
+            <div className="flex items-center gap-2 text-sm text-gray-700">
+              <MapPin className="h-4 w-4 text-emerald-600" />
+              <span className="line-clamp-1">
+                {[camp.village, camp.district, camp.state].filter(Boolean).join(', ')}
+              </span>
+            </div>
+
+            {showOrganizerActions && (
+              <div className="flex items-center gap-2 text-sm text-gray-700">
+                <Users className="h-4 w-4 text-emerald-600" />
+                <span>{registrationCount} {t('participants')}</span>
+              </div>
+            )}
+          </div>
+
+          {camp.checkup_types?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-3">
+              {camp.checkup_types.slice(0, 3).map((type, idx) => (
+                <Badge key={idx} variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
+                  {type}
+                </Badge>
+              ))}
+              {camp.checkup_types.length > 3 && (
+                <Badge variant="outline" className="text-xs">
+                  +{camp.checkup_types.length - 3}
+                </Badge>
+              )}
+            </div>
+          )}
+        </CardContent>
+        
+        <CardFooter className="pt-0 gap-2">
+          {onView && (
+            <Button 
+              variant="outline" 
+              className="flex-1"
+              onClick={() => onView(camp)}
+            >
+              {t('view')}
+            </Button>
+          )}
+          {onRegister && camp.status === 'upcoming' && (
+            <Button 
+              className={`flex-1 ${isRegistered ? 'bg-gray-400' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+              disabled={isRegistered}
+              onClick={() => onRegister(camp)}
+            >
+              {isRegistered ? t('registered') : t('register')}
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    </motion.div>
+  );
+}

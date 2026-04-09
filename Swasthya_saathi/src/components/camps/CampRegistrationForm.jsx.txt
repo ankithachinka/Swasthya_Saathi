@@ -1,0 +1,182 @@
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Loader2 } from 'lucide-react';
+import { INDIA_STATES, getDistricts } from '../../lib/indiaLocations';
+import { useApp } from '../AppContext';
+
+const selectClass = "w-full px-3 py-2.5 rounded-md border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-300 disabled:opacity-50 disabled:cursor-not-allowed";
+
+// Defined outside to prevent re-mount / cursor-jump
+const FormField = ({ label, children }) => (
+  <div className="space-y-1.5">
+    <Label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">{label}</Label>
+    {children}
+  </div>
+);
+
+export default function CampRegistrationForm({ open, onOpenChange, camp, user, onSubmit, isSubmitting }) {
+  const { language } = useApp() || {};
+
+  const [formData, setFormData] = useState({
+    user_name: '',
+    user_phone: '',
+    user_village: '',
+    user_state: '',
+    user_district: '',
+    age: '',
+    gender: '',
+    health_concerns: ''
+  });
+
+  // Populate from user when dialog opens
+  useEffect(() => {
+    if (open && user) {
+      setFormData({
+        user_name: user.full_name || '',
+        user_phone: user.phone || '',
+        user_village: user.village || '',
+        user_state: user.state || '',
+        user_district: user.district || '',
+        age: '',
+        gender: '',
+        health_concerns: ''
+      });
+    }
+  }, [open, user]);
+
+  const districts = getDistricts(formData.user_state);
+
+  const set = (key) => (e) => setFormData(p => ({ ...p, [key]: e.target.value }));
+  const setVal = (key) => (val) => setFormData(p => ({ ...p, [key]: val }));
+
+  const handleStateChange = (e) => {
+    setFormData(p => ({ ...p, user_state: e.target.value, user_district: '' }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit({
+      ...formData,
+      camp_id: camp.id,
+      user_id: user?.id,
+      age: parseInt(formData.age) || null
+    });
+  };
+
+  const LABELS = {
+    en: { register: "Register", name: "Name", phone: "Phone Number", age: "Age", gender: "Gender", male: "Male", female: "Female", other: "Other", village: "Village", state: "State", district: "District", concerns: "Health Concerns", cancel: "Cancel", submit: "Submit" },
+    hi: { register: "पंजीकरण", name: "नाम", phone: "फोन", age: "उम्र", gender: "लिंग", male: "पुरुष", female: "महिला", other: "अन्य", village: "गांव", state: "राज्य", district: "जिला", concerns: "स्वास्थ्य चिंताएं", cancel: "रद्द", submit: "जमा करें" },
+    te: { register: "నమోదు", name: "పేరు", phone: "ఫోన్", age: "వయస్సు", gender: "లింగం", male: "పురుషుడు", female: "స్త్రీ", other: "ఇతర", village: "గ్రామం", state: "రాష్ట్రం", district: "జిల్లా", concerns: "ఆరోగ్య సమస్యలు", cancel: "రద్దు", submit: "సమర్పించు" },
+  };
+  const L = LABELS[language] || LABELS.en;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-teal-800">
+            {L.register} — {camp?.title}
+          </DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          <FormField label={`${L.name} *`}>
+            <Input
+              value={formData.user_name}
+              onChange={set('user_name')}
+              required
+              placeholder={L.name}
+              autoComplete="name"
+              autoCorrect="off"
+            />
+          </FormField>
+
+          <FormField label={`${L.phone} *`}>
+            <Input
+              type="tel"
+              value={formData.user_phone}
+              onChange={set('user_phone')}
+              required
+              placeholder="10-digit mobile number"
+              autoComplete="tel"
+            />
+          </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={L.age}>
+              <Input
+                type="number"
+                min="1"
+                max="120"
+                value={formData.age}
+                onChange={set('age')}
+                placeholder="Years"
+              />
+            </FormField>
+
+            <FormField label={L.gender}>
+              <select className={selectClass} value={formData.gender} onChange={set('gender')}>
+                <option value="">Select</option>
+                <option value="male">{L.male}</option>
+                <option value="female">{L.female}</option>
+                <option value="other">{L.other}</option>
+              </select>
+            </FormField>
+          </div>
+
+          <FormField label={L.village}>
+            <Input
+              value={formData.user_village}
+              onChange={set('user_village')}
+              placeholder={L.village}
+            />
+          </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={L.state}>
+              <select className={selectClass} value={formData.user_state} onChange={handleStateChange}>
+                <option value="">Select State</option>
+                {INDIA_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </FormField>
+
+            <FormField label={L.district}>
+              <select
+                className={selectClass}
+                value={formData.user_district}
+                onChange={set('user_district')}
+                disabled={!formData.user_state}
+              >
+                <option value="">Select District</option>
+                {districts.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </FormField>
+          </div>
+
+          <FormField label={L.concerns}>
+            <Textarea
+              value={formData.health_concerns}
+              onChange={set('health_concerns')}
+              placeholder={L.concerns}
+              rows={3}
+            />
+          </FormField>
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {L.cancel}
+            </Button>
+            <Button type="submit" className="bg-teal-600 hover:bg-teal-700" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {L.submit}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

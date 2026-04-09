@@ -1,0 +1,86 @@
+import React from 'react';
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useLanguage } from '../shared/LanguageContext';
+import { motion } from 'framer-motion';
+import { 
+  Apple, 
+  Droplets, 
+  Dumbbell, 
+  Brain, 
+  Baby, 
+  Heart, 
+  Shield, 
+  Cross 
+} from 'lucide-react';
+
+const categoryIcons = {
+  nutrition: Apple,
+  hygiene: Droplets,
+  exercise: Dumbbell,
+  mental_health: Brain,
+  maternal_health: Heart,
+  child_health: Baby,
+  disease_prevention: Shield,
+  first_aid: Cross
+};
+
+const categoryColors = {
+  nutrition: 'bg-green-100 text-green-700 border-green-200',
+  hygiene: 'bg-blue-100 text-blue-700 border-blue-200',
+  exercise: 'bg-orange-100 text-orange-700 border-orange-200',
+  mental_health: 'bg-purple-100 text-purple-700 border-purple-200',
+  maternal_health: 'bg-pink-100 text-pink-700 border-pink-200',
+  child_health: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  disease_prevention: 'bg-red-100 text-red-700 border-red-200',
+  first_aid: 'bg-rose-100 text-rose-700 border-rose-200'
+};
+
+export default function HealthTipCard({ tip, onClick }) {
+  const { t, getLocalizedField } = useLanguage();
+  
+  const Icon = categoryIcons[tip.category] || Heart;
+  const title = getLocalizedField(tip, 'title') || tip.title;
+  const content = getLocalizedField(tip, 'content') || tip.content;
+
+  return (
+    <motion.div
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+    >
+      <Card className="cursor-pointer border-0 shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden">
+        {tip.image_url && (
+          <div className="h-32 overflow-hidden">
+            <img 
+              src={tip.image_url} 
+              alt={title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+        <CardHeader className="pb-2">
+          <div className="flex items-start gap-3">
+            <div className={`p-2 rounded-lg ${categoryColors[tip.category]?.replace('text-', 'bg-').replace('-700', '-100')}`}>
+              <Icon className={`h-5 w-5 ${categoryColors[tip.category]?.split(' ')[1]}`} />
+            </div>
+            <div className="flex-1">
+              <Badge className={`${categoryColors[tip.category]} border mb-2`}>
+                {t(tip.category?.replace('_', ''))}
+              </Badge>
+              <h3 className="font-semibold text-gray-900 line-clamp-2">{title}</h3>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-gray-600 line-clamp-3">{content}</p>
+          {tip.video_url && (
+            <Badge variant="outline" className="mt-3 text-red-600 border-red-200">
+              📺 Video
+            </Badge>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
